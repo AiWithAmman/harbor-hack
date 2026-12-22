@@ -11,7 +11,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: Unzip and commit
         run: |
-          [ -f harbor-hack.zip ] || exit 0
+          if [ -f "harbor-hack 1.zip" ]; then mv "harbor-hack 1.zip" harbor-hack.zip; fi; [ -f harbor-hack.zip ] || exit 0
           unzip -q harbor-hack.zip -d /tmp/unpacked
           cp -a /tmp/unpacked/harbor-hack/. .
           rm harbor-hack.zip
