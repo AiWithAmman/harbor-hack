@@ -1,6 +1,6 @@
 # Harbor Hack
 
-Website for Harbor Hack at TAMUG, built with TypeScript, three.js, Vite and Blender.
+Website for Harbor Hack at TAMUG, built with TypeScript, three.js and Vite.
 
 ## Run
 
@@ -17,4 +17,4 @@ Commit the `docs` folder, then in Settings > Pages choose branch `main` and fold
 
 - Text for problems and schedule: `src/content.ts`
 - Other text: `index.html`
-- 3D models: edit `blender/build_harbor.py`, then export the `HarborHack` scene as GLB to `public/harbor.glb` with "Active Scene" turned on
+- Flood water and headline: `src/flood.ts`
