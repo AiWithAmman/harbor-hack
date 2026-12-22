@@ -349,7 +349,7 @@ export async function createWorld(canvas: HTMLCanvasElement, sections: HTMLEleme
       chunk.mesh.visible = away < chunk.far && !(distant && !chunk.light);
       if (chunk.light) chunk.mesh.geometry = distant ? chunk.light : chunk.near;
     }
-    sponsor(time, pose ? pose.night ?? 0 : smoothstep(i + k, stops.length - 1.45, stops.length - 1.05), renderer.domElement.height);
+    sponsor(time);
     water.material.uniforms.time.value = time;
     if (!renderer.shadowMap.needsUpdate) {
       const nearRoad = highwater.visible && Math.hypot(eye.x - FLOOD.x, eye.z - FLOOD.z) < 95 && eye.y < 30;

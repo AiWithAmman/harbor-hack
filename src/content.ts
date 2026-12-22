@@ -53,7 +53,7 @@ export const stops: Stop[] = [
   },
   {
     id: 'join',
-    eye: [330, 150, 330], look: [-40, 88, -130], night: 1,
+    eye: [330, 150, 330], look: [-40, 0, -130], night: 1,
     html: `<h2>Come build with us</h2><p>Registration opens in February 2027.</p><a class="btn" href="#top">Back to the start</a><p class="credit">Student-organized event at Texas A&amp;M University at Galveston. Map data © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>. Sky, textures and scanned models from <a href="https://polyhaven.com">Poly Haven</a>.</p>`,
   },
 ];

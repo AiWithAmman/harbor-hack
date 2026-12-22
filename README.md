@@ -11,7 +11,7 @@ GitHub Pages serves the `docs` folder.
 - Text and camera stops: `src/content.ts`
 - Lighting, shadows, tour and motion: `src/world.ts`
 - Smooth scrolling: `src/scroll.ts`
-- Sponsors: add name, tier and an optional logo in `src/sponsors.ts`; logo files go in `public/logos`
+- Sponsors: add name, tier and an optional logo in `src/sponsors.ts` (logo files in `public/logos`); the screen beside the ship shows them, and an invitation when there are none
 - Time of day: `night` on each stop in `src/content.ts` (0 sunset, 1 night); lamps and light map: `blender/night.py`
 - Flags: `src/flags.ts`
 - Surfaces: `src/materials.ts`, water: `src/water.ts`

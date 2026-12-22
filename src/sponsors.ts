@@ -3,18 +3,20 @@ import { eve } from './materials';
 
 interface Sponsor {
   name: string;
-  tier: 100 | 250 | 500; // 100: lamp banners, 250: also the screen on the water, 500: also the drone show
+  tier: 100 | 250 | 500; // 100: banners on the walkway lamps, 250 and up: also the screen next to the ship
   logo?: string; // file in public/logos, light artwork on a transparent background
 }
 
 /** Add a sponsor here and it shows up everywhere its tier allows. */
 export const sponsors: Sponsor[] = [];
 
+/** Always on the screen, alone or after the sponsors. */
+const INVITE = ['Willing to sponsor?', 'We have always got', 'a space for you.'];
+
 type Card = { name: string; image?: HTMLImageElement };
 
 async function cards(tier: number): Promise<Card[]> {
   const chosen = sponsors.filter((sponsor) => sponsor.tier >= tier);
-  if (!chosen.length) return [{ name: 'Your logo here' }];
   return Promise.all(chosen.map(async ({ name, logo }) => {
     if (!logo) return { name };
     const image = new Image();
@@ -51,79 +53,6 @@ function sheet(w: number, h: number): CanvasRenderingContext2D {
   return canvas.getContext('2d', { willReadFrequently: true })!;
 }
 
-const COUNT = 760;
-
-/** Spreads the drones evenly over the lettering. Returns metres from the centre of the picture. */
-function formation(card: Card): Float32Array {
-  const pen = sheet(1000, 300);
-  pen.fillStyle = '#fff';
-  print(pen, card, 500, 150, 960, 270, card.name.length > 16 ? 2 : 1);
-  const { data } = pen.getImageData(0, 0, 1000, 300);
-  let spots: number[] = [];
-  for (let step = 24; step > 1.5; step -= 0.25) {
-    spots = [];
-    for (let y = step / 2, row = 0; y < 300; y += step * 0.87, row++)
-      for (let x = (row % 2) * step * 0.5; x < 1000; x += step) if (data[(Math.floor(y) * 1000 + Math.floor(x)) * 4 + 3] > 130) spots.push((x - 500) * 0.17, (150 - y) * 0.17);
-    if (spots.length / 2 >= COUNT * 0.8) break;
-  }
-  const all = new Float32Array(COUNT * 2);
-  const have = spots.length / 2;
-  for (let i = 0; i < COUNT; i++) {
-    const from = i < have ? Math.floor((i * have) / Math.min(have, COUNT)) : Math.floor(((i * 0.618034) % 1) * have);
-    all.set([spots[from * 2], spots[from * 2 + 1]], i * 2);
-  }
-  return all;
-}
-
-/** Drones that write each main sponsor in the sky over the last section. */
-function drones(shapes: Float32Array[]): { points: THREE.Points; step: (time: number, near: number, high: number) => void } {
-  const shape = new THREE.BufferGeometry();
-  const from = new THREE.Float32BufferAttribute(new Float32Array(COUNT * 3), 3);
-  const to = new THREE.Float32BufferAttribute(new Float32Array(COUNT * 2), 2);
-  const dice = new Float32Array(COUNT).map((_, i) => (i * 0.754877) % 1);
-  shape.setAttribute('position', from);
-  shape.setAttribute('to', to);
-  shape.setAttribute('dice', new THREE.BufferAttribute(dice, 1));
-  const uniforms = { share: { value: 1 }, time: { value: 0 }, near: { value: 0 }, high: { value: 720 } };
-  const points = new THREE.Points(shape, new THREE.ShaderMaterial({
-    uniforms, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
-    vertexShader: `attribute vec2 to; attribute float dice; uniform float share, time, near, high; varying float glow;
-      void main(){
-        float k = smoothstep(dice * 0.35, 0.65 + dice * 0.35, share), out_ = sin(k * 3.14159);
-        vec3 p = vec3(mix(position.xy, to, k), 0.0);
-        p += out_ * vec3(sin(dice * 40.0) * 9.0, cos(dice * 57.0) * 7.0, sin(dice * 91.0) * 22.0);
-        p += 0.12 * vec3(sin(time * 0.9 + dice * 50.0), cos(time * 1.1 + dice * 70.0), 0.0);
-        p.y -= (1.0 - near) * (30.0 + 60.0 * dice);
-        vec4 eye = modelViewMatrix * vec4(p, 1.0); gl_Position = projectionMatrix * eye;
-        gl_PointSize = clamp(high * 2.6 / -eye.z, 2.0, 12.0); glow = near * (0.8 + 0.2 * sin(time * 2.0 + dice * 60.0)) * (1.0 - 0.45 * out_);
-      }`,
-    fragmentShader: `varying float glow; void main(){ float r = length(gl_PointCoord - 0.5) * 2.0;
-      gl_FragColor = vec4((vec3(1.0, 0.72, 0.3) * exp(-r * r * 6.0) * 0.7 + vec3(1.0, 0.95, 0.85) * 0.75 * smoothstep(0.5, 0.15, r)) * glow * smoothstep(1.0, 0.7, r), 1.0); }`,
-  }));
-  points.frustumCulled = false;
-  points.renderOrder = 3;
-  points.layers.enable(1);
-  let shown = -1;
-  const step = (time: number, near: number, high: number) => {
-    points.visible = near > 0.01;
-    if (!points.visible) return;
-    const turn = time / 9;
-    const at = Math.floor(turn) % shapes.length;
-    if (at !== shown) {
-      shown = at;
-      const old = shapes[(at + shapes.length - 1) % shapes.length];
-      for (let i = 0; i < COUNT; i++) from.setXY(i, old[i * 2], old[i * 2 + 1]);
-      (to.array as Float32Array).set(shapes[at]);
-      from.needsUpdate = to.needsUpdate = true;
-    }
-    uniforms.share.value = shapes.length > 1 ? Math.min(1, (turn % 1) * 3.2) : 1;
-    uniforms.time.value = time;
-    uniforms.near.value = near;
-    uniforms.high.value = high;
-  };
-  return { points, step };
-}
-
 /** A work barge in the channel that carries a lit screen. */
 function barge(maps: THREE.Texture[]): { group: THREE.Group; step: (time: number) => void } {
   const group = new THREE.Group();
@@ -135,13 +64,13 @@ function barge(maps: THREE.Texture[]): { group: THREE.Group; step: (time: number
     mesh.castShadow = mesh.receiveShadow = true;
     group.add(mesh);
   };
-  add(40, 2.2, 13, 0, 0.5, 0, steel);
-  add(39.4, 0.1, 12.4, 0, 1.63, 0, deck);
-  add(35.2, 13, 0.9, 0, 9.6, 0, steel);
-  for (const x of [-15, -5, 5, 15]) {
+  add(46, 2.2, 13, 0, 0.5, 0, steel);
+  add(45.4, 0.1, 12.4, 0, 1.63, 0, deck);
+  add(43.2, 17.2, 0.9, 0, 11.8, 0, steel);
+  for (const x of [-18, -6, 6, 18]) {
     add(0.5, 3, 0.5, x, 3, 0, steel);
-    const brace = new THREE.Mesh(new THREE.BoxGeometry(0.35, 11, 0.35), steel);
-    brace.position.set(x, 6, -2.6);
+    const brace = new THREE.Mesh(new THREE.BoxGeometry(0.35, 15, 0.35), steel);
+    brace.position.set(x, 8, -3.3);
     brace.rotation.x = 0.42;
     group.add(brace);
   }
@@ -149,7 +78,7 @@ function barge(maps: THREE.Texture[]): { group: THREE.Group; step: (time: number
     uniforms: { a: { value: maps[0] }, b: { value: maps[0] }, share: { value: 0 }, eve },
     vertexShader: 'varying vec2 at; void main(){ at = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
     fragmentShader: `uniform sampler2D a, b; uniform float share, eve; varying vec2 at;
-      void main(){ vec2 cell = fract(at * vec2(272.0, 96.0)) - 0.5; float fine = clamp(1.0 - fwidth(at.x) * 272.0 * 1.4, 0.0, 1.0);
+      void main(){ vec2 cell = fract(at * vec2(336.0, 128.0)) - 0.5; float fine = clamp(1.0 - fwidth(at.x) * 336.0 * 1.4, 0.0, 1.0);
         vec3 c = mix(texture2D(a, at), texture2D(b, at), smoothstep(at.x - 0.08, at.x + 0.08, share * 1.16 - 0.08)).rgb;
         c *= mix(1.0, 1.5 * smoothstep(0.5, 0.3, length(cell)), fine);
         gl_FragColor = vec4(c * mix(0.85, 1.15, eve), 1.0);
@@ -157,12 +86,14 @@ function barge(maps: THREE.Texture[]): { group: THREE.Group; step: (time: number
         #include <colorspace_fragment>
       }`,
   });
-  const screen = new THREE.Mesh(new THREE.PlaneGeometry(34, 12), face);
-  screen.position.set(0, 9.6, 0.47);
+  const screen = new THREE.Mesh(new THREE.PlaneGeometry(42, 16), face);
+  screen.position.set(0, 11.8, 0.47);
   group.add(screen);
   group.traverse((node) => node.layers.enable(1));
-  group.position.set(-128, 0, 212);
-  group.rotation.y = Math.atan2(-330 + 128, 290 - 212); // faces the opening view
+  // beside the ship in the opening view; a phone sees a narrower slice, so there it floats further left
+  const angle = THREE.MathUtils.degToRad(innerWidth < 800 ? 38 : 21.5);
+  group.position.set(-330 + Math.cos(angle) * 178, 0, 290 - Math.sin(angle) * 178);
+  group.rotation.y = angle - Math.PI / 2;
   const step = (time: number) => {
     group.position.y = Math.sin(time * 0.6) * 0.07;
     group.rotation.z = Math.sin(time * 0.5) * 0.004;
@@ -220,24 +151,29 @@ function banners(list: Card[], posts: number[][]): THREE.Group {
   return group;
 }
 
-export async function showSponsors(scene: THREE.Scene, posts: number[][]): Promise<(time: number, finale: number, high: number) => void> {
+export async function showSponsors(scene: THREE.Scene, posts: number[][]): Promise<(time: number) => void> {
   await document.fonts.load('750 60px "Archivo Variable"').catch(() => undefined);
-  const [all, middle, main] = await Promise.all([cards(100), cards(250), cards(500)]);
-  const screens = [{ name: 'Harbor Hack' }, ...middle].map((card, i) => {
-    const pen = sheet(1360, 480);
-    pen.fillStyle = i ? '#071522' : '#5c0a17';
-    pen.fillRect(0, 0, 1360, 480);
-    pen.fillStyle = i ? '#ffc045' : '#ffffff';
-    print(pen, card, 680, 248, 1180, 330, 1);
+  const [all, main] = await Promise.all([cards(100), cards(250)]);
+  const screen = () => {
+    const pen = sheet(1344, 512);
+    pen.fillStyle = '#071522';
+    pen.fillRect(0, 0, 1344, 512);
+    pen.fillStyle = '#ffffff';
+    return pen;
+  };
+  const maps = main.map((card) => {
+    const pen = screen();
+    print(pen, card, 672, 262, 1160, 370, 2);
     return paint(pen);
   });
-  const float = barge([screens[1], screens[0], ...screens.slice(2)]);
-  const show = drones([...main, { name: 'Harbor Hack' }].map(formation));
-  show.points.position.set(118, 190, 66);
-  show.points.rotation.y = Math.atan2(330 - 118, 330 - 66); // faces the last view
-  scene.add(float.group, show.points, banners(all, posts));
-  return (time, finale, high) => {
-    float.step(time);
-    show.step(time, finale, high);
-  };
+  const invite = screen();
+  INVITE.forEach((line, i) => {
+    invite.fillStyle = i ? '#ffffff' : '#ffc045';
+    print(invite, { name: line }, 672, 112 + i * 148, 1220, 150, 1);
+  });
+  maps.push(paint(invite));
+  const float = barge(maps);
+  scene.add(float.group);
+  if (all.length) scene.add(banners(all, posts)); // lamps stay bare until there is a sponsor
+  return float.step;
 }
