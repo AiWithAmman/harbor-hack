@@ -129,14 +129,14 @@ rib = dict(win=6.6, gap=1.5, sill=1.0, head=3.1, cols=4, margin=2, col=STONE)
 building([e, f, d, c], z, 4, FH, 'limestone', units=9, **rib)
 u = unit(b, c); n = np.array((-u[1], u[0]));  n = n if np.dot(n, np.subtract(M.quad_center, e)) > 0 else -n
 s0, s1 = np.array(lerp(b, c, .30)), np.array(lerp(b, c, .86)); w = n * 1.5; z0, z1 = z + FH + .5, z + 2 * FH + .9
-r = math.atan2(u[1], u[0]); mid = (s0 + s1) / 2 + n * .75; ll = math.dist(s0, s1)
+r = math.atan2(u[1], u[0]); mid = (s0 + s1) / 2 + n * .75; FRONT = [tuple(s0 + n), tuple(s1 + n)]; ll = math.dist(s0, s1)
 box('paint', *mid, z0 - .7, ll + 1.4, 1.6, .7, r, MAROON, bottom=True); box('paint', *mid, z1, ll + 1.4, 1.6, .7, r, MAROON, bottom=True)
 for q in (s0, s1): q = q + n * .75; box('paint', *q, z0 - .7, .7, 1.6, z1 - z0 + 1.4, r, MAROON)
-curtain(tuple(s0 + n * 1.0), tuple(s1 + n * 1.0), z0, z1, 1.6, 2.3) if u[0] * n[1] - u[1] * n[0] < 0 else curtain(tuple(s1 + n * 1.0), tuple(s0 + n * 1.0), z0, z1, 1.6, 2.3)
+curtain(tuple(s0 + n * 1.0), tuple(s1 + n * 1.0), z0, z1, 1.6, 2.3, dark=True) if u[0] * n[1] - u[1] * n[0] < 0 else curtain(tuple(s1 + n * 1.0), tuple(s0 + n * 1.0), z0, z1, 1.6, 2.3, dark=True)
 # event sign on the glass, inside the maroon frame
 sm = (s0 + s1) / 2 + n * 1.24 + np.array((-n[1], n[0])) * 3.6
-text('paint', 'HarborHack', (*sm, (z0 + z1) / 2 - 1.55), (-n[1], n[0], 0), (*n, 0), 4.5, col=(.66, .66, .65), depth=.09, font=os.path.join(os.path.dirname(os.path.abspath(__file__)), 'archivo-sign.ttf'))
-head = ccw([a, b, e, f]); H = 4 * FH + .9
+text('signwhite', 'HarborHack', (*sm, (z0 + z1) / 2 - 1.55), (-n[1], n[0], 0), (*n, 0), 4.5, col=(.66, .66, .65), depth=.09, font=os.path.join(os.path.dirname(os.path.abspath(__file__)), 'archivo-sign.ttf'))
+head = ENTRY = ccw([a, b, e, f]); H = 4 * FH + .9
 for p, q in zip(head, head[1:] + head[:1]):
     uu = unit(p, q); nn = np.array((uu[1], -uu[0])); LL = math.dist(p, q); rr = math.atan2(uu[1], uu[0]); m = np.add(lerp(p, q, .5), 0)
     for zz, hh in ((z + 2 * FH - .6, 1.1), (z + 4 * FH - .7, 1.6)):
@@ -151,7 +151,7 @@ t0, t1 = np.array(lerp(b, c, .225)), np.array(lerp(b, c, .29))
 q0, q1 = (t0 + n * .9, t1 + n * .9) if u[0] * n[1] - u[1] * n[0] < 0 else (t1 + n * .9, t0 + n * .9); curtain(tuple(q0), tuple(q1), z, z + H + 1.4, 1.5, 2.2); box('limestone', *((t0 + t1) / 2 - n * 2), z + H + .8, math.dist(t0, t1), 5.6, .6, r, STONE)
 
 # Pavilion: glass and limestone hall under one thin overhanging roof
-pv = ccw(B['pavilion']); ph = 12.4
+pv = HALL = ccw(B['pavilion']); ph = 12.4
 for i, (p, q) in enumerate(zip(pv, pv[1:] + pv[:1])):
     uu = unit(p, q); nn = np.array((uu[1], -uu[0])); LL = math.dist(p, q); rr = math.atan2(uu[1], uu[0]); k = max(3, round(LL / 7)); faces_quad = np.dot(nn, np.subtract(M.quad_center, lerp(p, q, .5))) > 0
     for j in range(k):
@@ -193,7 +193,7 @@ for k in ('reslife', 'admin1', 'admin2'): building(B[k], z, 1, 4.4, 'brick', col
 building(B['wetlands'], z, 1, 3.8, 'wood', col=(1.1, 1, .9), win=1.6, gap=1.6, roof='corrugated', units=0)
 
 # Bracewell Clock Tower: tapered white stone with a maroon roof
-cx, cy = M.quad_center; ang = math.atan2(*unit(b, c)[::-1]); ca, sa = math.cos(ang), math.sin(ang)
+TOWER = cx, cy = M.quad_center; ang = math.atan2(*unit(b, c)[::-1]); ca, sa = math.cos(ang), math.sin(ang)
 def sq(h, zz): return [(cx + ca * i * h - sa * j * h, cy + sa * i * h + ca * j * h, zz) for i, j in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
 def frustum(m, h0, z_0, h1, z_1, col=(1, 1, 1)):
     A, C = sq(h0, z_0), sq(h1, z_1)
@@ -210,12 +210,11 @@ for dx, dy in ((1, 0), (0, 1), (-1, 0), (0, -1)):
     rod('paint', o3, o3 + nn * .09, 1.28, 40, col=(.05, .05, .06)); rod('clockface', o3 + nn * .09, o3 + nn * .12, 1.16, 40)
     up = np.array((0, 0, 1))
     for h in range(12): t = math.tau * h / 12; dd = uu * math.sin(t) + up * math.cos(t); beam('paint', o3 + nn * .14 + dd * .88, o3 + nn * .14 + dd * 1.07, .07 if h % 3 else .12, .02, DARK)
-    for t, l, wv in ((-.92, .62, .1), (.84, .92, .07)): dd = uu * math.sin(t) + up * math.cos(t); beam('paint', o3 + nn * .16 - dd * .15, o3 + nn * .16 + dd * l, wv, .02, DARK)
+    for t, l, wv in ((math.tau * 7 / 12, .62, .1), (0, .92, .07)): dd = uu * math.sin(t) + up * math.cos(t); beam('paint', o3 + nn * .16 - dd * .15, o3 + nn * .16 + dd * l, wv, .02, DARK)
 # flag poles and benches in the quad, entrance sign
 for i in range(3):  # the cloth itself is animated in src/flags.ts
     x, y = np.add(M.quad_center, unit(b, c) * (16 + i * 4)); h = 12 if i == 2 else 11
     rod('concrete', (x, y, z), (x, y, z + .25), .45, 20); rod('paint', (x, y, z), (x, y, z + h), .085, 14, .045, (.8, .8, .82)); ball('paint', (x, y, z + h + .06), .12, 12, 8, col=(.8, .62, .22))
-    print('FLAG', round(float(x), 3), round(z + h, 3), round(float(-y), 3))
     rod('cloth', (x + .16, y, z + 1.2), (x + .11, y, z + h - .1), .012, 5, col=(.8, .8, .78)); rod('paint', (x + .1, y, z + 1.2), (x + .2, y, z + 1.2), .03, 6, col=(.6, .6, .6))
 for i in range(8): t = i / 8 * math.tau + .3; put('bench', cx + 8.7 * math.cos(t), cy + 8.7 * math.sin(t), z, t + math.pi / 2)
 sx, sy = P(497, -14); su = unit(P(470, 5), P(510, -30)); sn = np.array((-su[1], su[0])); r = math.atan2(su[1], su[0])
@@ -321,7 +320,8 @@ bw = [P(*q) for q in ((250, 128), (262, 160), (276, 186))]
 for a_, b_ in zip(bw, bw[1:]): deckpier(a_, b_, 2, 2.3, 'wood', 4, (1, 1, 1), .2)
 
 # ---------------------------------------------------------------- street furniture, power line
-def lamp(x, y, h=8.5, r=0): rod('paint', (x, y, G), (x, y, G + h), .1, 8, .06, (.13, .13, .14)); rod('concrete', (x, y, G), (x, y, G + .6), .28, 12); [box('paint', x + math.cos(r) * s * .7, y + math.sin(r) * s * .7, G + h, .9, .34, .12, r, (.2, .2, .21)) for s in (-1, 1)]
+LAMPS = []
+def lamp(x, y, h=8.5, r=0): LAMPS.append((x, y, h, 1.0)); [box('lampglow', x + math.cos(r) * s * .7, y + math.sin(r) * s * .7, G + h - .03, .8, .28, .04, r, bottom=True) for s in (-1, 1)]; rod('paint', (x, y, G), (x, y, G + h), .1, 8, .06, (.13, .13, .14)); rod('concrete', (x, y, G), (x, y, G + .6), .28, 12); [box('paint', x + math.cos(r) * s * .7, y + math.sin(r) * s * .7, G + h, .9, .34, .12, r, (.2, .2, .21)) for s in (-1, 1)]
 for ln, step, off in ((M.loop, 38, 6.2), (M.pier_road, 38, 6), (M.clipper, 45, -7)):
     q = ln.parallel_offset(abs(off), 'left' if off > 0 else 'right')
     for t in np.arange(12, q.length, step):
@@ -346,6 +346,7 @@ for _ in range(16):
 
 exec(open(os.path.join(os.path.dirname(__file__), 'harbor.py')).read())
 exec(open(os.path.join(os.path.dirname(__file__), 'nature.py')).read())
+exec(open(os.path.join(os.path.dirname(__file__), 'night.py')).read())
 json.dump(place, open(f'{OUT}/placements.json', 'w'), separators=(',', ':'))
 print({k: len(v) for k, v in place.items()})
 export(f'{OUT}/campus.glb', ORIGINS)

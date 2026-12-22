@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { wind } from './materials';
+import { eve, wind } from './materials';
 
 type Draw = (pen: CanvasRenderingContext2D, w: number, h: number) => void;
 
@@ -92,7 +92,7 @@ function flag(draw: Draw, height: number, ratio: number, phase: number, readable
   const shape = new THREE.PlaneGeometry(1, height, 56, 26).translate(0.5, -height / 2, 0);
   const material = new THREE.MeshStandardMaterial({ map: cloth(draw, ratio), side: THREE.DoubleSide, roughness: 0.68, envMapIntensity: 0.9 });
   material.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, { wind, phase: { value: phase }, span: { value: span } });
+    Object.assign(shader.uniforms, { wind, eve, phase: { value: phase }, span: { value: span } });
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', `#include <common>\n${ripple}`)
       .replace(
@@ -103,6 +103,7 @@ function flag(draw: Draw, height: number, ratio: number, phase: number, readable
       )
       .replace('#include <begin_vertex>', 'vec3 transformed = here;');
     shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform float eve;')
       .replace('#include <map_fragment>', readable // lettering reads the right way round on both sides
         ? 'vec2 face = gl_FrontFacing ? vMapUv : vec2(1.022 - vMapUv.x, vMapUv.y); diffuseColor *= texture2D(map, face);'
         : '#include <map_fragment>')
@@ -110,7 +111,8 @@ function flag(draw: Draw, height: number, ratio: number, phase: number, readable
         '#include <lights_fragment_end>',
         `#include <lights_fragment_end>
          // thin nylon glows when the sun is behind it
-         reflectedLight.directDiffuse += directionalLights[0].color * diffuseColor.rgb * max(0.0, -dot(normal, directionalLights[0].direction)) * 0.13;`,
+         reflectedLight.directDiffuse += directionalLights[0].color * diffuseColor.rgb * max(0.0, -dot(normal, directionalLights[0].direction)) * 0.13;
+         totalEmissiveRadiance += diffuseColor.rgb * vec3(1.0, 0.88, 0.7) * eve * 0.5 * (0.45 + 0.55 * abs(normal.z)); // flags stay lit after dark`,
       );
   };
   material.customProgramCacheKey = () => `flag${readable}`;

@@ -41,7 +41,7 @@ def hside(x0, x1, z0, z1, y=13.35, rows=1, step=2.4, w=.75, h=.85, skip=()):
                 if any(k0 < x < k1 for k0, k1 in skip): continue
                 a, b = (x + w / 2, x - w / 2) if s > 0 else (x - w / 2, x + w / 2); yy = s * (y + .03)
                 quad('paint', (a + .12 * s, yy, zc - h / 2 - .12), (b - .12 * s, yy, zc - h / 2 - .12), (b - .12 * s, yy, zc + h / 2 + .12), (a + .12 * s, yy, zc + h / 2 + .12), (.55, .56, .56), g)
-                yy = s * (y + .05); quad('glass', (a, yy, zc - h / 2), (b, yy, zc - h / 2), (b, yy, zc + h / 2), (a, yy, zc + h / 2), (.35, .4, .45), g)
+                yy = s * (y + .05); quad('glass', (a, yy, zc - h / 2), (b, yy, zc - h / 2), (b, yy, zc + h / 2), (a, yy, zc + h / 2), (.35, .43, .41), g)
 def block(x0, x1, y, z0, z1, col=HW, m='paint'): box(m, (x0 + x1) / 2, 0, z0, x1 - x0, 2 * y, z1 - z0, col=col, g=g)
 # main house with the lifeboat recess
 A0, A1, ZB, ZT = -24, 47, D, 25.4
@@ -50,7 +50,7 @@ for s in (1, -1):
     for x0, x1 in ((A0, R0), (R1, A1)):
         a, b = (x1, x0) if s > 0 else (x0, x1); y = 13.35
         quad('paint', (a, s * y, D + 4.2), (b, s * y, D + 4.2), (b, s * y, D + 8.6), (a, s * y, D + 8.6), HW, g)
-        for x in np.arange(x0 + 1.4, x1 - 1, 2.4): a, b = (x + .38, x - .38) if s > 0 else (x - .38, x + .38); quad('glass', (a, s * 13.4, D + 6), (b, s * 13.4, D + 6), (b, s * 13.4, D + 6.9), (a, s * 13.4, D + 6.9), (.35, .4, .45), g)
+        for x in np.arange(x0 + 1.4, x1 - 1, 2.4): a, b = (x + .38, x - .38) if s > 0 else (x - .38, x + .38); quad('glass', (a, s * 13.4, D + 6), (b, s * 13.4, D + 6), (b, s * 13.4, D + 6.9), (a, s * 13.4, D + 6.9), (.35, .43, .41), g)
     a, b = (R1, R0) if s > 0 else (R0, R1); yi = 9.6
     quad('paint', (a, s * yi, D + 4.2), (b, s * yi, D + 4.2), (b, s * yi, D + 8.6), (a, s * yi, D + 8.6), (.7, .71, .7), g)
     face('deck', [(R0, s * yi, D + 4.2), (R1, s * yi, D + 4.2), (R1, s * 13.35, D + 4.2), (R0, s * 13.35, D + 4.2)][::1 if s > 0 else -1], (.3, .2, .18), g); face('paint', [(R0, s * yi, D + 8.6), (R1, s * yi, D + 8.6), (R1, s * 13.35, D + 8.6), (R0, s * 13.35, D + 8.6)][::-1 if s > 0 else 1], (.6, .6, .6), g)
@@ -62,7 +62,7 @@ hside(A0 + 2, A1, D + 8.6, ZT, rows=2, step=2.4); block(A0 + .02, A1, 13.34, ZT 
 for x, z0, z1, nrm in ((A1, D, ZT, 1), (A0, D, D + 8.6, -1), (A0 + 2, D + 8.6, ZT, -1)):
     q = [(x, -13.35, z0), (x, 13.35, z0), (x, 13.35, z1), (x, -13.35, z1)]; face('paint', q[::nrm], HW, g)
 for zc in (D + 7, D + 10.5, D + 14):
-    for y in np.arange(-11.5, 12, 2.9): face('glass', [(A1 + .05, y - .4, zc - .5), (A1 + .05, y + .4, zc - .5), (A1 + .05, y + .4, zc + .5), (A1 + .05, y - .4, zc + .5)], (.35, .4, .45), g)
+    for y in np.arange(-11.5, 12, 2.9): face('glass', [(A1 + .05, y - .4, zc - .5), (A1 + .05, y + .4, zc - .5), (A1 + .05, y + .4, zc + .5), (A1 + .05, y - .4, zc + .5)], (.35, .43, .41), g)
 # bridge decks with wrap windows and wings
 def pilot(x0, x1, y, z0, z1, band, tilt=0.0):
     block(x0, x1, y, z0, z1)
@@ -138,7 +138,7 @@ def tower(x, y, w_, d_, h, m, col, rot=0, fl=3.6, ww=2.2, gp=1.4):
         quad(m, (*a_, 2), (*b_, 2), (*b_, h + 2), (*a_, h + 2), col); u_ = unit(a_, b_); n_ = np.array((u_[1], -u_[0])); LL = math.dist(a_, b_)
         if n_[1] < -.4: continue
         for f_ in range(int(h // fl)):
-            z0 = 2 + f_ * fl + 1; p0_, p1_ = np.array(a_) + u_ * 1 + n_ * .08, np.array(a_) + u_ * (LL - 1) + n_ * .08; quad('glass', (*p0_, z0), (*p1_, z0), (*p1_, z0 + 1.7), (*p0_, z0 + 1.7), (.45, .5, .55))
+            z0 = 2 + f_ * fl + 1; p0_, p1_ = np.array(a_) + u_ * 1 + n_ * .08, np.array(a_) + u_ * (LL - 1) + n_ * .08; quad('glass', (*p0_, z0), (*p1_, z0), (*p1_, z0 + 1.7), (*p0_, z0 + 1.7), (.45, .54, .51))
     face('roofgravel', [(*p_, h + 2) for p_ in q])
 near = far.buffer(-14)
 for _ in range(900):
@@ -175,7 +175,7 @@ g = 'cruise'; ORIGINS[g] = ((*Pw(1000, 341), 0), .12); hull(g, -150, 128, 17, [-
 for d_ in range(9):
     x0, x1, y_ = -138 + d_ * 2.5, 100 - d_ * 5, 16.6 - d_ * .25; z0 = 12 + d_ * 3; box('paint', (x0 + x1) / 2, 0, z0, x1 - x0, 2 * y_, 2.8, col=HW, g=g)
     for s in (1, -1):
-        a_, b_ = (x1 - 2, x0 + 2) if s > 0 else (x0 + 2, x1 - 2); yy = s * (y_ + .1); quad('glass', (a_, yy, z0 + .7), (b_, yy, z0 + .7), (b_, yy, z0 + 2.2), (a_, yy, z0 + 2.2), (.4, .48, .55), g)
+        a_, b_ = (x1 - 2, x0 + 2) if s > 0 else (x0 + 2, x1 - 2); yy = s * (y_ + .1); quad('glass', (a_, yy, z0 + .7), (b_, yy, z0 + .7), (b_, yy, z0 + 2.2), (a_, yy, z0 + 2.2), (.4, .52, .49), g)
         if d_ > 1: [box('paint', x, s * (y_ + .15), z0, .25, .5, 2.8, col=HW, g=g) for x in np.arange(x0 + 4, x1 - 4, 4.6)]
         if d_ == 1: [blob('paint', (x, s * (y_ + 1), z0 + 1.6), (5, 1.7, 1.5), col=ORANGE, g=g) for x in range(-100, 80, 16)]
 box('paint', -60, 0, 39, 26, 12, 12, col=(.05, .13, .32), g=g); box('paint', 60, 0, 39, 16, 26, 4, col=HW, g=g); ball('paint', (30, 0, 42), 4, 16, 8, col=HW, g=g)

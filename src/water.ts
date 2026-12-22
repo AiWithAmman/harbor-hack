@@ -13,11 +13,11 @@ export class Harbor extends THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial
     const material = new THREE.ShaderMaterial({
       uniforms: {
         reflection: shared.reflection, project: shared.project, waves: { value: texture('waves') }, depthMap: { value: texture('depth', false, false) }, grain: { value: noise() },
-        region: { value: REGION }, sun: { value: sun }, sunColor: { value: sunColor }, haze: { value: HAZE }, time: { value: 0 }, fogDensity: { value: 0 },
+        region: { value: REGION }, sun: { value: sun }, sunColor: { value: sunColor }, haze: { value: HAZE }, time: { value: 0 }, fogDensity: { value: 0 }, daylight: { value: 1 },
       },
       vertexShader: `uniform mat4 project; varying vec4 vShot; varying vec3 vSpot; void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vSpot = w.xyz; vShot = project * w; gl_Position = projectionMatrix * viewMatrix * w; }`,
       fragmentShader: `
-        uniform sampler2D reflection, waves, depthMap, grain; uniform vec4 region; uniform vec3 sun, sunColor, haze; uniform float time, fogDensity; varying vec4 vShot; varying vec3 vSpot;
+        uniform sampler2D reflection, waves, depthMap, grain; uniform vec4 region; uniform vec3 sun, sunColor, haze; uniform float time, fogDensity, daylight; varying vec4 vShot; varying vec3 vSpot;
         vec3 wave(vec2 p){ vec3 t = texture2D(waves, p).rgb; return vec3(t.rg * 2.0 - 1.0, t.b); }
         void main(){
           vec2 p = vSpot.xz; vec3 toEye = cameraPosition - vSpot; float range = length(toEye); vec3 v = toEye / range;
@@ -35,13 +35,13 @@ export class Harbor extends THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial
           float swell = (w1.z - 0.5) * 0.6 + (w2.z - 0.5) * 0.4;
           vec3 deep = mix(vec3(0.028, 0.072, 0.082), vec3(0.052, 0.118, 0.112), clamp(0.5 + swell * 1.6 + (gust - 0.5) * 0.7, 0.0, 1.0));
           vec3 shoal = vec3(0.21, 0.205, 0.135); vec3 body = mix(shoal, deep, smoothstep(0.0, 0.5, depth));
-          body *= 0.75 + 0.6 * max(0.0, sun.y);
+          body *= 0.8 * daylight;
           vec3 h = normalize(sun + v); float glint = pow(max(0.0, dot(n, h)), 420.0) * 9.0 + pow(max(0.0, dot(n, h)), 60.0) * 0.12;
           vec3 color = mix(body, mirrored, fres) + sunColor * glint * 0.42;
           float lace = texture2D(grain, p * 0.16 + vec2(time * 0.012, 0.0)).r * 0.6 + texture2D(grain, p * 0.61 - time * 0.02).r * 0.4;
           float edge = depth + 0.02 * sin(time * 0.7 + lace * 9.0 + p.x * 0.05); float foam = smoothstep(0.075, 0.01, edge) * smoothstep(0.42, 0.62, lace) * step(0.002, depth);
           foam += smoothstep(0.86, 1.0, w2.z * 0.6 + w3.z * 0.5) * smoothstep(0.62, 0.8, gust) * 0.5 * smoothstep(420.0, 60.0, range);
-          color = mix(color, vec3(0.78, 0.8, 0.78), clamp(foam, 0.0, 0.85));
+          color = mix(color, vec3(0.6, 0.57, 0.54) * daylight, clamp(foam, 0.0, 0.85));
           float air = 1.0 - exp(-fogDensity * fogDensity * range * range); color = mix(color, haze, air);
           float alpha = smoothstep(0.0, 0.055, depth);
           gl_FragColor = vec4(color, max(alpha, 0.0));

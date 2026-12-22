@@ -115,7 +115,7 @@ def flat(mat, poly, z, col=(1, 1, 1), skirt=0, g='static'):
                     quad(mat, (a[0], a[1], z - skirt), (b[0], b[1], z - skirt), (b[0], b[1], z), (a[0], a[1], z), col, g)
 
 
-GLASS = [(.75, .85, .9), (.6, .72, .8), (.85, .95, 1), (.5, .6, .68), (1.25, 1.2, 1.1)]
+GLASS = [(.75, .89, .86), (.6, .77, .74), (.85, .99, .95), (.5, .65, .62), (1.25, 1.2, 1.1)]  # green above blue marks rooms that light up at night
 
 
 def window(o, u, n, x, z, w, h, frame='frame', cols=2, rows=1, depth=.28, wall='limestone', col=(1, 1, 1), g='static', bar=.07):
@@ -168,14 +168,14 @@ def wall(p0, p1, z0, floors, fh, mat, win=1.6, gap=1.6, sill=.95, head=2.55, col
     return a, u, n, L
 
 
-def curtain(p0, p1, z0, z1, step=1.5, row=1.9, frame='frame', g='static', bar=.09):
+def curtain(p0, p1, z0, z1, step=1.5, row=1.9, frame='frame', g='static', bar=.09, dark=False):
     """Glass curtain wall with projecting mullions."""
     a, b = np.array((*p0, 0.0)), np.array((*p1, 0.0)); L = np.linalg.norm(b - a); u = (b - a) / L; n = np.array((u[1], -u[0], 0))
     nx, nz = max(1, round(L / step)), max(1, round((z1 - z0) / row))
     for i in range(nx):
         for j in range(nz):
             x0, x1, y0, y1 = L * i / nx, L * (i + 1) / nx, z0 + (z1 - z0) * j / nz, z0 + (z1 - z0) * (j + 1) / nz
-            quad('glass', a + u * x0 + (0, 0, y0), a + u * x1 + (0, 0, y0), a + u * x1 + (0, 0, y1), a + u * x0 + (0, 0, y1), random.choice(GLASS[:4]), g)
+            quad('glass', a + u * x0 + (0, 0, y0), a + u * x1 + (0, 0, y0), a + u * x1 + (0, 0, y1), a + u * x0 + (0, 0, y1), (lambda t: (t[0], t[1], t[1] * 1.06) if dark else t)(random.choice(GLASS[:4])), g)
     r = math.atan2(u[1], u[0])
     for i in range(nx + 1):
         q = a + u * L * i / nx + n * .06; box(frame, q[0], q[1], z0, bar, .16, z1 - z0, r, g=g)

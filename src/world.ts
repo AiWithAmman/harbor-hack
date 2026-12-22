@@ -10,7 +10,7 @@ import { N8AOPass } from 'n8ao';
 import { stops } from './content';
 import { raiseFlags } from './flags';
 import { isMoving, stepScroll, takeOver } from './scroll';
-import { HAZE, foliage, material, texture, texturesReady, wind } from './materials';
+import { HAZE, eve, foliage, material, texture, texturesReady, wind } from './materials';
 import { Harbor } from './water';
 
 type Spot = [number, number, number, number, number, number, number, number]; // x, y, z, turn, scale, tint
@@ -19,7 +19,8 @@ interface Chunk { mesh: THREE.InstancedMesh; near: THREE.BufferGeometry; light?:
 // beyond this many metres the light version is drawn
 const SWAP: Record<string, number> = { sedan: 70, suv: 70, pickup: 70, oak: 95, bush: 70, shrub: 45, palm: 120, palm2: 120 };
 
-const SUN = new THREE.Vector3(0.4173, 0.7417, 0.525); // matches the sun in the HDRI
+const SUN = new THREE.Vector3(-0.9899, 0.1388, -0.0297); // 7 PM on April 2 in Galveston, and the sun in the HDRI
+const night = { value: 0 };
 const FLOOD = new THREE.Vector3(-208, 1.835, -234); // spare road scenery
 const FOG = 0.00036;
 const REACH: Record<string, number> = { reed: 170, shrub: 330, bottle: 120, crate: 120, tyre: 120, jerrycan: 120, bench: 260, picnic: 260, rock_a: 330, rock_b: 330 };
@@ -32,12 +33,27 @@ function createSky(small: boolean): THREE.Mesh {
   const sky = new THREE.Mesh(
     new THREE.SphereGeometry(3800, 64, 40),
     new THREE.ShaderMaterial({
-      side: THREE.BackSide, depthWrite: false, uniforms: { map: { value: map }, haze: { value: HAZE } },
+      side: THREE.BackSide, depthWrite: false, uniforms: { map: { value: map }, haze: { value: HAZE }, night, sun: { value: SUN } },
       vertexShader: 'varying vec3 v; void main(){ v = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-      fragmentShader: `uniform sampler2D map; uniform vec3 haze; varying vec3 v;
+      fragmentShader: `uniform sampler2D map; uniform vec3 haze, sun; uniform float night; varying vec3 v;
+        float dice(vec3 p){ return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5); }
         void main(){ vec3 d = normalize(v); vec2 uv = vec2(atan(d.z, d.x) / 6.2831853 + 0.5, 1.0 - acos(clamp(d.y, -1.0, 1.0)) / 3.14159265 / 0.53);
-          vec3 c = textureGrad(map, uv, vec2(0.0), vec2(0.0)).rgb; c = c * c * 4.0; c *= 0.86;
-          c = mix(haze, c, smoothstep(-0.005, 0.11, d.y));
+          vec3 c = textureGrad(map, uv, vec2(0.0), vec2(0.0)).rgb; c = c * c * 4.0;
+          float up = max(0.0, d.y), west = max(0.0, dot(normalize(d.xz + 1e-5), normalize(sun.xz)));
+          float cloud = smoothstep(0.42, 0.1, (c.b - c.r) / max(c.b, 0.01));
+          // sunset grade: deeper blue overhead, gold toward the sun
+          c = mix(vec3(dot(c, vec3(0.3, 0.6, 0.1))), c, 1.35); c = max(c, 0.0) * mix(vec3(0.66, 0.46, 0.33), vec3(0.36, 0.42, 0.55), smoothstep(0.0, 0.5, up));
+          c += vec3(1.0, 0.4, 0.1) * pow(west, 4.0) * exp(-up * 8.0) * 0.55;
+          // the sun goes down: red leaves first overhead, last along the western horizon
+          c *= exp(-night * vec3(5.2, 5.0, 4.1));
+          c += vec3(1.0, 0.33, 0.1) * pow(0.5 + 0.5 * dot(normalize(d.xz + 1e-5), normalize(sun.xz)), 3.0) * exp(-up * (7.0 + 8.0 * night)) * 0.55 * smoothstep(0.0, 0.3, night) * (1.0 - smoothstep(0.45, 0.95, night));
+          float dark = smoothstep(0.15, 0.85, night);
+          c += dark * mix(vec3(0.048, 0.06, 0.104), vec3(0.01, 0.017, 0.046), smoothstep(0.0, 0.55, up));
+          c += dark * cloud * vec3(0.016, 0.017, 0.026) * smoothstep(0.02, 0.2, up);
+          vec3 p = d * 170.0, id = floor(p); float r = dice(id);
+          if (r > 0.975) { vec3 o = p - id - 0.5 - 0.3 * (vec3(dice(id + 1.0), dice(id + 2.0), dice(id + 3.0)) - 0.5);
+            c += dark * dark * dark * (1.0 - cloud * 0.85) * smoothstep(0.04, 0.3, up) * exp(-dot(o, o) * 60.0) * mix(vec3(1.0, 0.86, 0.7), vec3(0.75, 0.86, 1.0), dice(id + 4.0)) * (0.25 + 2.2 * pow(dice(id + 5.0), 6.0)); }
+          c = mix(haze, c, smoothstep(-0.005, 0.07, d.y));
           gl_FragColor = vec4(c, 1.0);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
@@ -48,6 +64,37 @@ function createSky(small: boolean): THREE.Mesh {
   sky.renderOrder = -1;
   sky.layers.enable(1);
   return sky;
+}
+
+/** Lights of Galveston across the channel and Texas City on the mainland, seen only after dark. */
+function cityLights(): THREE.Points {
+  let seed = 7;
+  const roll = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  const at: number[] = [];
+  const tint: number[] = [];
+  const hues = [[1, 0.62, 0.28], [1, 0.8, 0.52], [0.8, 0.9, 1], [1, 0.25, 0.12]];
+  const band = (n: number, x0: number, x1: number, z0: number, z1: number, tall: number) => {
+    for (let i = 0; i < n; i++) {
+      at.push(x0 + (x1 - x0) * roll(), 3 + tall * roll() ** 3, z0 + (z1 - z0) * roll());
+      const hue = hues[roll() < 0.62 ? 0 : roll() < 0.6 ? 1 : roll() < 0.8 ? 2 : 3];
+      tint.push(...hue.map((c) => c * (0.35 + 0.65 * roll())));
+    }
+  };
+  band(520, -1700, 1900, 620, 1900, 26); // Galveston, south of the channel
+  band(620, -3300, -2500, -2600, 900, 40); // mainland, west across the bay
+  band(420, -2600, 1200, -3300, -2700, 34); // Texas City, north-west
+  const shape = new THREE.BufferGeometry();
+  shape.setAttribute('position', new THREE.Float32BufferAttribute(at, 3));
+  shape.setAttribute('color', new THREE.Float32BufferAttribute(tint, 3));
+  const points = new THREE.Points(shape, new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, vertexColors: true, uniforms: { eve, high: { value: 720 } },
+    vertexShader: 'uniform float high; varying vec3 c; void main(){ c = color; vec4 p = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * p; gl_PointSize = clamp(high * 4.2 / -p.z, 1.6, 7.0); }',
+    fragmentShader: 'uniform float eve; varying vec3 c; void main(){ float r = length(gl_PointCoord - 0.5) * 2.0; gl_FragColor = vec4(c * eve * eve * 1.5 * smoothstep(1.0, 0.1, r), 1.0); }',
+  }));
+  points.onBeforeRender = (renderer) => { (points.material as THREE.ShaderMaterial).uniforms.high.value = renderer.domElement.height; };
+  points.renderOrder = 2;
+  points.layers.enable(1);
+  return points;
 }
 
 function plant(kind: string, spots: Spot[], source: THREE.Object3D, light: THREE.Object3D | undefined, cell: number, chunks: Chunk[], scene: THREE.Scene): void {
@@ -114,29 +161,32 @@ export async function createWorld(canvas: HTMLCanvasElement, sections: HTMLEleme
   scene.add(createSky(small));
   const root = `${import.meta.env.BASE_URL}`;
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
-  const load = async (name: string) => (await loader.loadAsync(`${root}world/${name}.glb`)).scene;
+  const load = async (name: string) => (await loader.loadAsync(`${root}world/${name}.glb?v=${STAMP}`)).scene;
   const [env, campus, props, scan, oak, bush, shrub, propsFar, oakFar, bushFar, shrubFar, places] = await Promise.all([
-    new HDRLoader().loadAsync(`${root}textures/env.hdr`),
+    new HDRLoader().loadAsync(`${root}textures/env.hdr?v=${STAMP}`),
     load('campus'), load('props'), load('scan'), load('oak'), load('bush'), load('shrub'),
     load('props_far'), load('oak_far'), load('bush_far'), load('shrub_far'),
-    fetch(`${root}world/placements.json`).then((reply) => reply.json() as Promise<Record<string, Spot[]>>),
+    fetch(`${root}world/placements.json?v=${STAMP}`).then((reply) => reply.json() as Promise<Record<string, Spot[]>>),
   ]);
   env.mapping = THREE.EquirectangularReflectionMapping;
   const pmrem = new THREE.PMREMGenerator(renderer);
   scene.environment = pmrem.fromEquirectangular(env).texture;
   scene.environmentIntensity = 0.74;
 
-  const sunColor = new THREE.Color(1, 0.93, 0.82);
+  const sunColor = new THREE.Color(1, 0.7, 0.4);
+  const glint = new THREE.Color();
   const sun = new THREE.DirectionalLight(sunColor, 4.1);
-  sun.position.copy(SUN).multiplyScalar(900).add(new THREE.Vector3(-20, 0, -130));
-  sun.target.position.set(-20, 0, -130);
+  sun.position.copy(SUN).multiplyScalar(900).add(new THREE.Vector3(-20, 0, -110));
+  sun.target.position.set(-20, 0, -110);
   sun.castShadow = true;
-  sun.shadow.mapSize.setScalar(small ? 2048 : Math.min(8192, renderer.capabilities.maxTextureSize));
-  Object.assign(sun.shadow.camera, { left: -430, right: 430, top: 370, bottom: -330, near: 300, far: 1500 });
+  const detail = small ? 4096 : Math.min(8192, renderer.capabilities.maxTextureSize);
+  sun.shadow.mapSize.set(detail, detail / 4); // a low sun needs a wide, flat shadow map
+  Object.assign(sun.shadow.camera, { left: -430, right: 430, top: 105, bottom: -85, near: 250, far: 1600 });
   sun.shadow.bias = -0.0004;
   sun.shadow.normalBias = small ? 0.5 : 0.22;
   sun.shadow.radius = 1.6;
-  scene.add(sun, sun.target);
+  const dome = new THREE.HemisphereLight(0x6f8fd6, 0x2c2a30, 0);
+  scene.add(sun, sun.target, dome);
 
   const dress = (group: THREE.Object3D, reflected: boolean) =>
     group.traverse((node) => {
@@ -171,9 +221,9 @@ export async function createWorld(canvas: HTMLCanvasElement, sections: HTMLEleme
     plant(kind, spots, source, far[kind] ?? (SWAP[kind] ? propsFar.getObjectByName(kind) : undefined), kind === 'reed' ? 45 : kind === 'shrub' ? 60 : 90, chunks, scene);
   }
 
-  scene.add(await raiseFlags());
+  scene.add(await raiseFlags(), cityLights());
 
-  const water = new Harbor(small ? 512 : 1024, SUN, sunColor);
+  const water = new Harbor(small ? 512 : 1024, SUN, glint);
   water.material.uniforms.fogDensity.value = FOG;
   scene.add(water);
 
@@ -197,7 +247,8 @@ export async function createWorld(canvas: HTMLCanvasElement, sections: HTMLEleme
   shade.beautyRenderTarget.samples = 4;
   shade.setQualityMode(small ? 'Performance' : 'Medium');
   composer.addPass(small ? new RenderPass(scene, camera) : shade);
-  composer.addPass(new UnrealBloomPass(new THREE.Vector2(256, 256), 0.16, 0.6, 1.0));
+  const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.16, 0.6, 1.0);
+  composer.addPass(bloom);
   composer.addPass(new OutputPass());
 
   let sharpness = Number(query.get('dpr')) || Math.min(devicePixelRatio, 1.5);
@@ -219,13 +270,34 @@ export async function createWorld(canvas: HTMLCanvasElement, sections: HTMLEleme
   const lookGoal = new THREE.Vector3();
   const next = new THREE.Vector3();
 
+  const { smoothstep, lerp } = THREE.MathUtils;
+  const hazes = [new THREE.Color(0.6, 0.47, 0.4), new THREE.Color(0.2, 0.145, 0.18), new THREE.Color(0.04, 0.052, 0.09)];
+  /** Moves the whole scene from check-in at sunset (0) to the end of the night (1). */
+  const setHour = (n: number) => {
+    night.value = n;
+    eve.value = smoothstep(n, 0.06, 0.45);
+    const daylight = Math.exp(-n * 3.6);
+    const sunlight = 1 - smoothstep(n, 0, 0.36);
+    sun.intensity = 5 * sunlight;
+    sun.color.copy(sunColor).lerp(glint.setRGB(1, 0.34, 0.14), smoothstep(n, 0, 0.36));
+    glint.copy(sun.color).multiplyScalar(sunlight);
+    scene.environmentIntensity = 0.6 * daylight + 0.02;
+    dome.intensity = 1.5 * smoothstep(n, 0.1, 0.8);
+    HAZE.copy(hazes[0]).lerp(hazes[1], smoothstep(n, 0, 0.42)).lerp(hazes[2], smoothstep(n, 0.38, 0.85));
+    (scene.fog as THREE.FogExp2).color.copy(HAZE);
+    water.material.uniforms.daylight.value = daylight + 0.09 * smoothstep(n, 0.1, 0.8);
+    bloom.strength = lerp(0.16, 0.42, eve.value);
+    bloom.threshold = lerp(1, 0.85, eve.value);
+  };
+  let hour = stops[0].night;
+
   let tops = [0];
   let scroll = 0;
   const measure = () => (tops = sections.map((section) => section.offsetTop));
   addEventListener('resize', measure);
   measure();
 
-  const draw = (time: number, ease: number, pose?: { eye: number[]; look: number[]; shift: number }) => {
+  const draw = (time: number, ease: number, pose?: { eye: number[]; look: number[]; shift: number; night?: number }) => {
     let i = 0;
     while (i < tops.length - 2 && scroll >= tops[i + 1]) i++;
     const span = tops[i + 1] - tops[i];
@@ -235,6 +307,8 @@ export async function createWorld(canvas: HTMLCanvasElement, sections: HTMLEleme
     eyeGoal.fromArray(view(i).eye).lerp(next.fromArray(view(i + 1).eye), k);
     eyeGoal.y += Math.sin(k * Math.PI) * (stops[i].hop ?? 0); // rise over roofs between stops
     lookGoal.fromArray(view(i).look).lerp(next.fromArray(view(i + 1).look), k);
+    hour = pose?.night ?? lerp(hour, lerp(stops[i].night, stops[i + 1].night, k), ease);
+    setHour(hour);
     eye.lerp(eyeGoal, ease);
     look.lerp(lookGoal, ease);
     if (pose) { eye.fromArray(pose.eye); look.fromArray(pose.look); }

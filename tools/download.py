@@ -16,6 +16,6 @@ for m in mods:
     a,r=m.split(':');g=api(a)['gltf'][r]['gltf'];b=f'mod/{a}/'
     jobs.append((g['url'],b+a+'.gltf'))
     for k,v in g['include'].items(): jobs.append((v['url'],b+k))
-h=api('kloofendal_48d_partly_cloudy_puresky')['hdri']
-jobs.append((h['8k']['hdr']['url'],'hdr/sky8k.hdr'));jobs.append((h['1k']['hdr']['url'],'hdr/sky1k.hdr'))
+h=api('kloppenheim_06_puresky')['hdri']
+jobs.append((h['8k']['hdr']['url'],'hdr/dusk8k.hdr'));jobs.append((h['1k']['hdr']['url'],'hdr/dusk1k.hdr'))
 with ThreadPoolExecutor(8) as e: list(e.map(lambda j:get(*j),jobs))

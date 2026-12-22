@@ -1,7 +1,9 @@
 import * as THREE from 'three';
 
 export const REGION = new THREE.Vector4(-560, -560, 1200, 890); // west, north edge (z), width, depth
-export const HAZE = new THREE.Color(0.66, 0.77, 0.9);
+export const HAZE = new THREE.Color(0.62, 0.5, 0.44); // changes with the hour
+/** Street lamps, rooms and floodlights: 0 off, 1 on. */
+export const eve = { value: 0 };
 export const wind = { value: 0 };
 /** Filled by the harbor's mirror pass and shared with the flooded road. */
 export const mirror = { reflection: { value: null as THREE.Texture | null }, project: { value: new THREE.Matrix4() }, onRoad: { value: 0 } };
@@ -24,7 +26,7 @@ function shared(name: string, color = false, repeat = true): THREE.Texture {
 export function texture(name: string, color = false, repeat = true): THREE.Texture {
   let done = () => {};
   pending.push(new Promise<void>((resolve) => (done = resolve)));
-  const map = loader.load(`${base}${name}.webp`, done, undefined, done);
+  const map = loader.load(`${base}${name}.webp?v=${STAMP}`, done, undefined, done);
   if (repeat) map.wrapS = map.wrapT = THREE.RepeatWrapping;
   if (color) map.colorSpace = THREE.SRGBColorSpace;
   map.anisotropy = 8;
@@ -33,7 +35,31 @@ export function texture(name: string, color = false, repeat = true): THREE.Textu
 
 export const noise = () => shared('noise');
 
+/** Light that lamps, floodlights and lit rooms throw on a surface, read from the map made in blender/night.py. */
+const lampPars = `
+  uniform sampler2D glowMap; uniform vec4 glowArea; uniform float eve;
+  vec3 lampLight(vec3 p, vec3 n) {
+    vec2 at = (p.xz - glowArea.xy) / glowArea.zw;
+    if (eve <= 0.0 || at.x < 0.0 || at.x > 1.0 || at.y < 0.0 || at.y > 1.0) return vec3(0.0);
+    vec3 g = texture2D(glowMap, vec2(at.x, 1.0 - at.y)).rgb; g *= g;
+    float h = max(0.0, p.y - 1.7), up = n.y;
+    float pool = g.r * smoothstep(9.0, 3.0, h) * (0.4 + 0.6 * max(0.0, up));
+    float wash = g.g * (1.0 - 0.82 * abs(up)) * exp(-h * 0.055);
+    float spill = g.b * exp(-h * 0.3) * (0.35 + 0.65 * max(0.0, up));
+    return eve * (pool * vec3(1.75, 1.28, 0.8) + wash * vec3(1.3, 1.02, 0.72) + spill * vec3(1.4, 0.92, 0.5));
+  }`;
+const lampUniforms = (shader: Shader) => Object.assign(shader.uniforms, { eve, glowMap: { value: shared('glow', false, false) }, glowArea: { value: REGION } });
+const lampAdd = (extra = '') => `#include <lights_fragment_end>
+  totalEmissiveRadiance += diffuseColor.rgb * lampLight(vSpot, inverseTransformDirection(normal, viewMatrix)); ${extra}`;
+const SPOT = `
+  #ifdef USE_INSTANCING
+  vSpot = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xyz;
+  #else
+  vSpot = (modelMatrix * vec4(transformed, 1.0)).xyz;
+  #endif`;
+
 interface Look {
+  lit?: number; // glows by itself after dark
   set?: string; // Poly Haven texture set
   metres?: number; // size of one texture repeat
   normal?: number;
@@ -63,7 +89,9 @@ const looks: Record<string, Look> = {
   hull: { set: 'metal', metres: 9, normal: 0.55, rough: 0.55, macro: 0.3 },
   deck: { rough: 0.85, macro: 0.3 },
   frame: { rough: 0.42, metal: 0.55, tint: 0.2 },
-  blind: { rough: 0.9, tint: 0.55 },
+  blind: { rough: 0.9, tint: 0.55, lit: 0.55 },
+  signwhite: { rough: 0.6, lit: 1.25 },
+  lampglow: { rough: 0.4, lit: 3.4 },
   line: { rough: 0.75, tint: 0.72 },
   yellow: { rough: 0.75 },
   court: { rough: 0.85, macro: 0.15 },
@@ -77,13 +105,14 @@ type Shader = Parameters<THREE.Material['onBeforeCompile']>[0];
 
 /** Adds world-space weathering and facade joints so repeats never show. */
 function weather(material: THREE.MeshStandardMaterial, look: Look): void {
-  material.customProgramCacheKey = () => `weather${look.panel}${look.macro}`; // each look needs its own shader
+  material.customProgramCacheKey = () => `weather${look.panel}${look.macro}${look.lit}`; // each look needs its own shader
   material.onBeforeCompile = (shader: Shader) => {
     shader.uniforms.grain = { value: noise() };
+    lampUniforms(shader);
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vSpot; varying vec2 vMetres;')
       .replace('#include <uv_vertex>', '#include <uv_vertex>\nvMetres = uv;')
-      .replace('#include <project_vertex>', '#include <project_vertex>\nvSpot = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+      .replace('#include <project_vertex>', `#include <project_vertex>\n${SPOT}`);
     const joints = look.panel
       ? `vec2 size = vec2(${look.panel[0].toFixed(2)}, ${look.panel[1].toFixed(2)}); vec2 cell = vMetres / size; cell.x += 0.5 * mod(floor(cell.y), 2.0);
          vec2 edge = abs(fract(cell) - 0.5) * size; vec2 wide = fwidth(vMetres) + 0.012;
@@ -92,7 +121,8 @@ function weather(material: THREE.MeshStandardMaterial, look: Look): void {
          diffuseColor.rgb *= 0.94 + 0.1 * fract(sin(dot(floor(cell), vec2(12.99, 78.23))) * 437.5);`
       : '';
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform sampler2D grain; varying vec3 vSpot; varying vec2 vMetres;')
+      .replace('#include <common>', `#include <common>\nuniform sampler2D grain; varying vec3 vSpot; varying vec2 vMetres; ${lampPars}`)
+      .replace('#include <lights_fragment_end>', lampAdd(look.lit ? `totalEmissiveRadiance += diffuseColor.rgb * vec3(1.0, 0.8, 0.54) * eve * ${look.lit.toFixed(2)};` : ''))
       .replace(
         '#include <color_fragment>',
         `#include <color_fragment>
@@ -119,7 +149,8 @@ export function material(name: string): THREE.Material {
     made = new THREE.MeshBasicMaterial({ color: { guide: 0xffb81f, guidefill: 0xffc845, guidewhite: 0xffffff, signblue: 0x0a4fc4 }[name], transparent: true, fog: false, depthWrite: name !== 'guidefill', side: name === 'guide' ? THREE.DoubleSide : THREE.FrontSide });
   } else if (name === 'puddle') made = puddle();
   else if (name === 'amber') made = new THREE.MeshStandardMaterial({ color: 0x6b3a05, emissive: 0xffa21a, emissiveIntensity: 1.4 });
-  else if (name === 'clockface') made = new THREE.MeshStandardMaterial({ color: 0xf4efe2, roughness: 0.4 });
+  else if (name === 'clockface') made = new THREE.MeshStandardMaterial({ color: 0xf4efe2, roughness: 0.4 }),
+    weather(made as THREE.MeshStandardMaterial, { lit: 1.1 });
   else if (name === 'redlamp') made = new THREE.MeshStandardMaterial({ color: 0x551008, emissive: 0xff2a12, emissiveIntensity: 1.6 });
   else if (name === 'frond' || name === 'reed') made = foliage(null, name === 'reed' ? 0x8a8a3e : 0x55702f, name === 'reed' ? 0.12 : 0.05);
   else {
@@ -146,14 +177,36 @@ export function material(name: string): THREE.Material {
   return made;
 }
 
-/** Each pane sits at a slightly different angle, the way real glazing breaks up a reflection. */
+/** Each pane sits at a slightly different angle, and after dark you look into lit rooms with depth. */
 function panes(glass: THREE.MeshStandardMaterial): void {
+  glass.customProgramCacheKey = () => 'panes';
   glass.onBeforeCompile = (shader: Shader) => {
+    shader.uniforms.eve = eve;
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute vec2 uv1x; varying vec2 vMetres;'.replace('attribute vec2 uv1x; ', ''))
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvMetres = uv;');
+      .replace('#include <common>', '#include <common>\nvarying vec2 vMetres; varying vec3 vSpot;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvMetres = uv;')
+      .replace('#include <project_vertex>', `#include <project_vertex>\n${SPOT}`);
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying vec2 vMetres;')
+      .replace('#include <common>', `#include <common>
+         uniform float eve; varying vec2 vMetres; varying vec3 vSpot;
+         float dice(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5); }
+         vec3 indoors(vec3 n){
+           vec3 t = normalize(vec3(n.z, 0.0, -n.x)), ray = normalize(vSpot - cameraPosition);
+           vec3 dir = vec3(dot(ray, t), ray.y, max(0.06, -dot(ray, n))), size = vec3(5.4, 4.5, 6.5);
+           vec2 at = vec2(dot(vSpot, t), vSpot.y - 1.78), room = floor(at / size.xy); vec3 o = vec3(at - room * size.xy, 0.0);
+           vec2 key = room + floor(n.xz * 7.0 + 0.31) * 17.0; float a = dice(key), b = dice(key + 5.7);
+           if (a > 0.74) return vec3(0.004, 0.005, 0.007);
+           vec3 reach = (step(0.0, dir) * size - o) / (dir + 1e-5); float s = min(reach.x, min(reach.y, reach.z)); vec3 hit = o + dir * s;
+           float light;
+           if (s == reach.y) { vec2 c = abs(fract(hit.xz / vec2(1.8, 2.17)) - 0.5); light = dir.y > 0.0 ? 0.42 + 1.7 * smoothstep(0.24, 0.2, c.x) * smoothstep(0.33, 0.29, c.y) : 0.2; }
+           else { light = 0.34 + 0.07 * hit.y; float side = s == reach.z ? hit.x : hit.z; if (hit.y < 0.7 + 1.5 * dice(vec2(floor(side * 0.9), key.x))) light *= 0.45; }
+           return light * (0.6 + 0.6 * b) * mix(vec3(1.0, 0.68, 0.36), vec3(0.95, 0.9, 0.8), step(0.8, b));
+         }`)
+      .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+         if (eve > 0.0 && vColor.g > vColor.b + 0.008) {
+           vec3 out_ = inverseTransformDirection(normalize(vNormal), viewMatrix);
+           totalEmissiveRadiance += indoors(out_) * eve * 0.72 * (1.0 - 0.8 * pow(1.0 - abs(dot(normalize(vNormal), geometryViewDir)), 4.0));
+         }`)
       .replace(
         '#include <normal_fragment_maps>',
         `vec2 pane = floor(vMetres / vec2(1.6, 2.1)); vec3 jig = fract(sin(vec3(dot(pane, vec2(12.9, 78.2)), dot(pane, vec2(39.3, 11.1)), dot(pane, vec2(73.1, 52.2)))) * 437.5) - 0.5;
@@ -169,8 +222,10 @@ export function foliage(map: THREE.Texture | null, color: number, sway: number):
   leaf.customProgramCacheKey = () => `leaf${!!map}${sway}`;
   leaf.onBeforeCompile = (shader: Shader) => {
     shader.uniforms.wind = wind;
+    lampUniforms(shader);
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nuniform float wind;')
+      .replace('#include <common>', '#include <common>\nuniform float wind; varying vec3 vSpot;')
+      .replace('#include <project_vertex>', `#include <project_vertex>\n${SPOT}`)
       .replace(
         '#include <begin_vertex>',
         `#include <begin_vertex>
@@ -180,6 +235,7 @@ export function foliage(map: THREE.Texture | null, color: number, sway: number):
          #endif`,
       );
     shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', `#include <common>\nvarying vec3 vSpot; ${lampPars}`)
       .replace('#include <map_fragment>', map
         ? `#include <map_fragment>
            vec2 px = vMapUv * 1024.0; float mip = max(0.0, 0.5 * log2(max(dot(dFdx(px), dFdx(px)), dot(dFdy(px), dFdy(px))))); diffuseColor.a *= 1.0 + mip * 0.28;`
@@ -187,7 +243,7 @@ export function foliage(map: THREE.Texture | null, color: number, sway: number):
       .replace('#include <normal_fragment_begin>', 'vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal; float faceDirection = 1.0;')
       .replace(
         '#include <lights_fragment_end>',
-        `#include <lights_fragment_end>
+        `${lampAdd()}
          #if NUM_DIR_LIGHTS > 0
          float through = pow(max(0.0, dot(-geometryViewDir, directionalLights[0].direction)), 2.0) * 0.5 + 0.16;
          float shade = 1.0;
@@ -216,6 +272,7 @@ function terrain(): THREE.MeshStandardMaterial {
   };
   ground.onBeforeCompile = (shader: Shader) => {
     Object.assign(shader.uniforms, maps);
+    lampUniforms(shader);
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vSpot;')
       .replace('#include <project_vertex>', '#include <project_vertex>\nvSpot = (modelMatrix * vec4(transformed, 1.0)).xyz;');
@@ -223,7 +280,7 @@ function terrain(): THREE.MeshStandardMaterial {
       .replace(
         '#include <common>',
         `#include <common>
-         uniform sampler2D grain, mask, lawnC, lawnN, wildC, wildN, sandC, sandN, mudC, mudN; uniform vec4 region; varying vec3 vSpot;
+         uniform sampler2D grain, mask, lawnC, lawnN, wildC, wildN, sandC, sandN, mudC, mudN; uniform vec4 region; varying vec3 vSpot; ${lampPars}
          vec3 bump;
          // two scales of the same scan, mixed by noise, hide the repeat
          vec3 mixed(sampler2D t, vec2 p, float s, float k){ return mix(texture2D(t, p / s).rgb, texture2D(t, mat2(0.8, 0.6, -0.6, 0.8) * p / (s * 2.7) + 0.37).rgb, k); }`,
@@ -244,6 +301,7 @@ function terrain(): THREE.MeshStandardMaterial {
          diffuseColor.rgb = color;
          bump = mix(mixed(lawnN, p, 2.4, k), mixed(wildN, p, 3.1, k), m.g); bump = mix(bump, mixed(sandN, p, 3.4, k), smoothstep(0.3, 0.62, m.r)); bump = bump * 2.0 - 1.0;`,
       )
+      .replace('#include <lights_fragment_end>', lampAdd())
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = roughness - 0.55 * wet;')
       .replace('#include <normal_fragment_maps>', 'normal = normalize(normal + (viewMatrix * vec4(bump.x, 0.0, -bump.y, 0.0)).xyz * 0.8);');
   };
@@ -255,6 +313,7 @@ function turf(): THREE.MeshStandardMaterial {
   field.map = texture('lawn_color', true);
   field.map.repeat.setScalar(1 / 2.4);
   field.color.setRGB(0.55, 0.98, 0.38);
+  weather(field, {});
   return field;
 }
 
