@@ -6,46 +6,6 @@
 <title>Harbor Hack 2027 | TAMUG</title>
 <meta name="description" content="A 5-hour beginner friendly software hackathon at TAMUG. Build for the Coast.">
 <link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@500;800&display=swap" rel="stylesheet">
-<style>
-:root{--navy:#0B2545;--teal:#13A89E;--sand:#F4E3C1;--coral:#FF6B4A}
-*{box-sizing:border-box;margin:0;padding:0}
-html{scroll-behavior:smooth}
-body{font-family:Nunito,system-ui,sans-serif;font-weight:500;color:var(--navy);background:#7cc7e8;line-height:1.55;overflow-x:hidden}
-canvas{position:fixed;inset:0;width:100vw;height:100vh;display:block;z-index:0}
-h1,h2,h3,.tag{font-family:'Lilita One',Impact,sans-serif;font-weight:400;letter-spacing:.5px}
-nav{position:fixed;top:0;left:0;right:0;display:flex;justify-content:space-between;gap:8px;padding:14px 18px;z-index:3;flex-wrap:wrap}
-nav div{display:flex;gap:8px;flex-wrap:wrap}
-.tag{display:inline-block;background:#fff;color:var(--navy);border:3px solid var(--navy);border-radius:10px;box-shadow:4px 4px 0 var(--navy);padding:6px 14px;text-decoration:none;font-size:1rem;cursor:pointer;transition:transform .12s,box-shadow .12s}
-a.tag:hover,button.tag:hover{transform:translate(2px,2px);box-shadow:2px 2px 0 var(--navy)}
-.tag.hot{background:var(--coral);color:#fff}
-main{position:relative;z-index:1}
-section{min-height:100vh;display:flex;align-items:center;padding:90px 6vw 60px}
-.card{background:rgba(255,251,242,.95);border:3px solid var(--navy);border-radius:20px;box-shadow:8px 8px 0 var(--navy);padding:28px;width:min(560px,100%)}
-.right{justify-content:flex-end}
-.hero{flex-direction:column;justify-content:flex-start;text-align:center;padding-top:14vh}
-h1{font-size:clamp(3.6rem,13vw,9rem);line-height:.95;color:#ffd23f;-webkit-text-stroke:10px var(--navy);paint-order:stroke fill;text-shadow:0 8px 0 var(--navy)}
-h2{font-size:clamp(2rem,5vw,3rem);margin-bottom:12px;line-height:1.05}
-h3{font-size:1.25rem}
-.hero p{margin:22px 0;font-size:1.05rem}
-.stats{display:flex;gap:26px;margin-top:18px;flex-wrap:wrap}
-.stats b{display:block;font-family:'Lilita One',sans-serif;font-size:2.4rem;color:var(--coral);font-weight:400}
-.list{list-style:none}
-.list li{border-top:2px dashed #0b254540;padding:10px 0}
-.list button{all:unset;cursor:pointer;display:block;width:100%}
-.list button:focus-visible{outline:3px solid var(--teal)}
-.list p{display:none;font-size:.95rem}
-.list li.on p{display:block}
-.list li.on h3{color:var(--teal)}
-table{width:100%;border-collapse:collapse}
-td{padding:8px 4px;border-top:2px dashed #0b254540;vertical-align:top}
-td:first-child{font-weight:800;white-space:nowrap;padding-right:14px}
-td.n{text-align:right}
-details{border-top:2px dashed #0b254540;padding:10px 0}
-summary{cursor:pointer;font-weight:800}
-.row{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}
-footer{text-align:center;background:var(--navy);color:var(--sand);padding:26px}
-@media(max-width:700px){nav a[href="#about"],nav a[href="#schedule"],nav a[href="#faq"]{display:none}section{padding:110px 14px 40px;align-items:flex-end}.card{padding:20px}.hero{align-items:center}}
-</style>
 </head>
 <body>
 <canvas id="c" aria-hidden="true"></canvas>
@@ -82,27 +42,14 @@ footer{text-align:center;background:var(--navy);color:var(--sand);padding:26px}
  <div class="card">
   <h2>Pick your buoy</h2>
   <p>Tap a problem to light up its buoy.</p>
-  <ul class="list" id="probs">
-   <li><button><h3>1. Flooded routes</h3></button><p>Report and check safe roads to campus after heavy rain.</p></li>
-   <li><button><h3>2. Hurricane prep</h3></button><p>Help new students know what to do before a storm.</p></li>
-   <li><button><h3>3. Marine debris</h3></button><p>Report trash spots and sign up cleanup volunteers.</p></li>
-   <li><button><h3>4. Ferry and bridge traffic</h3></button><p>Find the best time to leave the island.</p></li>
-   <li><button><h3>5. Dock and lab safety</h3></button><p>Report hazards and show them to staff.</p></li>
-  </ul>
+  <ul class="list" id="probs"></ul>
  </div>
 </section>
 
 <section id="schedule">
  <div class="card">
   <h2>Schedule</h2>
-  <table>
-   <tr><td>10:00</td><td>Check-in, theme and rules</td></tr>
-   <tr><td>10:20</td><td>Finalize teams</td></tr>
-   <tr><td>10:30</td><td>Build time, lunch at 12</td></tr>
-   <tr><td>1:30</td><td>Submit projects</td></tr>
-   <tr><td>1:45</td><td>Demos: 3 minutes plus 1 minute of questions</td></tr>
-   <tr><td>2:40</td><td>Judging and awards, done by 3:00</td></tr>
-  </table>
+  <table id="times"></table>
  </div>
 </section>
 
@@ -145,195 +92,8 @@ footer{text-align:center;background:var(--navy);color:var(--sand);padding:26px}
  </div>
 </section>
 </main>
-<footer style="position:relative;z-index:1">Harbor Hack is a student-organized event at TAMUG.</footer>
+<footer>Harbor Hack is a student-organized event at TAMUG.</footer>
 
-<script type="module">
-import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
-
-const still=matchMedia('(prefers-reduced-motion: reduce)').matches;
-const R=new THREE.WebGLRenderer({canvas:document.getElementById('c'),antialias:true});
-R.setPixelRatio(Math.min(devicePixelRatio,2));
-
-const scene=new THREE.Scene();
-const skyTop=new THREE.Color('#4aa8e0'),duskTop=new THREE.Color('#2b2a6b');
-const skyLow=new THREE.Color('#cdeefa'),duskLow=new THREE.Color('#ff9a6b');
-scene.fog=new THREE.Fog('#cdeefa',60,170);
-const cam=new THREE.PerspectiveCamera(50,1,.1,500);
-
-const sky=new THREE.Mesh(new THREE.SphereGeometry(300,32,16),new THREE.ShaderMaterial({
- side:THREE.BackSide,depthWrite:false,fog:false,
- uniforms:{top:{value:skyTop.clone()},low:{value:skyLow.clone()}},
- vertexShader:'varying float h;void main(){h=normalize(position).y;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
- fragmentShader:'uniform vec3 top;uniform vec3 low;varying float h;void main(){gl_FragColor=vec4(mix(low,top,smoothstep(0.,.35,h)),1.);\n#include <colorspace_fragment>\n}'}));
-scene.add(sky);
-
-const hemi=new THREE.HemisphereLight('#ffffff','#2a6f8f',1.6);
-const sunL=new THREE.DirectionalLight('#fff1d0',1.8);
-sunL.position.set(20,30,15);
-scene.add(hemi,sunL);
-
-const ramp=new THREE.DataTexture(new Uint8Array([120,190,255]),3,1,THREE.RedFormat);
-ramp.needsUpdate=true;
-const toon=c=>new THREE.MeshToonMaterial({color:c,gradientMap:ramp});
-const ink=new THREE.LineBasicMaterial({color:'#0B2545'});
-
-function add(g,geo,color,x=0,y=0,z=0,line=true){
- const m=new THREE.Mesh(geo,toon(color));
- m.position.set(x,y,z);
- if(line)m.add(new THREE.LineSegments(new THREE.EdgesGeometry(geo,30),ink));
- g.add(m);
- return m;
-}
-const box=(w,h,d)=>new THREE.BoxGeometry(w,h,d);
-const cyl=(a,b,h,s=12)=>new THREE.CylinderGeometry(a,b,h,s);
-const group=(x,y,z)=>{const g=new THREE.Group();g.position.set(x,y,z);scene.add(g);return g;};
-
-const waterGeo=new THREE.PlaneGeometry(400,400,120,120);
-waterGeo.rotateX(-Math.PI/2);
-const water=new THREE.Mesh(waterGeo,new THREE.MeshToonMaterial({color:'#1597a8',gradientMap:ramp}));
-scene.add(water);
-const wave=(x,z,t)=>Math.sin(x*.35+t)*.18+Math.cos(z*.45+t*.8)*.15;
-
-const light=group(-11,0,-8);
-add(light,new THREE.DodecahedronGeometry(4),'#7d8494',0,-1.2,0);
-for(let i=0;i<5;i++)add(light,cyl(1.5-.15*(i+1),1.5-.15*i,1.6),i%2?'#FF6B4A':'#fff6e8',0,2.4+i*1.6,0);
-add(light,cyl(1,1,.25),'#0B2545',0,9.9,0);
-add(light,cyl(.6,.6,1),'#ffd23f',0,10.5,0);
-add(light,new THREE.ConeGeometry(.95,1,12),'#FF6B4A',0,11.5,0);
-const beam=new THREE.Mesh(new THREE.ConeGeometry(2,16,16,1,true),new THREE.MeshBasicMaterial({color:'#fff3a8',transparent:true,opacity:.18,side:THREE.DoubleSide,depthWrite:false}));
-beam.geometry.translate(0,-8,0);
-beam.geometry.rotateZ(Math.PI/2);
-beam.position.y=10.5;
-light.add(beam);
-
-const pier=group(9,0,-6);
-for(let i=0;i<14;i++)add(pier,box(3,.2,.8),'#b7834f',0,1,i*.9-6);
-for(let i=0;i<5;i++)for(const s of[-1.3,1.3])add(pier,cyl(.18,.18,3),'#6d4a2f',s,0,i*2.8-5.6);
-['#ffd23f','#13A89E','#FF8fa3'].forEach((c,i)=>{
- const h=group(12+i*5,0,-16-i*2);
- for(const a of[-1.2,1.2])for(const b of[-1,1])add(h,cyl(.15,.15,2.6),'#6d4a2f',a,1,b);
- add(h,box(3.4,2.2,2.8),c,0,3.4,0);
- const roof=add(h,new THREE.ConeGeometry(2.7,1.5,4),'#0B2545',0,5.2,0);
- roof.rotation.y=Math.PI/4;
- add(h,box(.7,1.2,.1),'#fff6e8',0,3,1.45);
-});
-
-function boat(x,z,c,s){
- const g=group(x,0,z);
- const shape=new THREE.Shape();
- shape.moveTo(-2,0);shape.lineTo(2,0);shape.lineTo(3,1);shape.lineTo(-2.2,1);shape.closePath();
- const hull=new THREE.ExtrudeGeometry(shape,{depth:1.6,bevelEnabled:false});
- hull.translate(0,0,-.8);
- add(g,hull,c,0,-.2,0);
- add(g,box(1.6,1,1.1),'#fff6e8',-.7,1.3,0);
- add(g,cyl(.07,.07,3),'#0B2545',.6,2.3,0);
- add(g,box(1.1,.7,.05),'#ffd23f',1.2,3.4,0);
- g.scale.setScalar(s);
- return g;
-}
-const boats=[boat(2,-22,'#FF6B4A',1.2),boat(-7,6,'#0B2545',.7),boat(24,-2,'#13A89E',.8)];
-
-const buoys=[[-5,1],[-1,-4],[3,0],[-3,-11],[5,-9]].map(([x,z],i)=>{
- const g=group(x,0,z);
- const body=add(g,cyl(.45,.7,1.1),'#FF6B4A',0,.5,0);
- add(g,cyl(.47,.55,.25),'#fff6e8',0,.55,0,false);
- add(g,cyl(.07,.07,.8),'#0B2545',0,1.4,0,false);
- const lamp=add(g,new THREE.SphereGeometry(.25,12,8),'#fff6e8',0,1.9,0,false);
- return{g,body,lamp,phase:i};
-});
-
-const clouds=[];
-for(let i=0;i<9;i++){
- const g=group(-60+i*15,18+(i%3)*4,-60-(i%2)*20);
- for(let j=0;j<4;j++)add(g,new THREE.SphereGeometry(2.4-Math.abs(j-1.5)*.6,10,8),'#ffffff',j*2.3,0,0,false);
- clouds.push(g);
-}
-const gulls=[];
-const wingGeo=box(1,.06,.3);
-for(let i=0;i<6;i++){
- const g=group(0,0,0);
- const l=add(g,wingGeo,'#ffffff',-.5,0,0,false),r=add(g,wingGeo,'#ffffff',.5,0,0,false);
- gulls.push({g,l,r,i});
-}
-const sun=new THREE.Mesh(new THREE.CircleGeometry(9,40),new THREE.MeshBasicMaterial({color:'#ffd23f',fog:false}));
-sun.position.set(30,30,-140);
-scene.add(sun);
-
-const items=[...document.querySelectorAll('#probs li')];
-function pick(n){
- items.forEach((li,i)=>li.classList.toggle('on',i===n));
- buoys.forEach((b,i)=>{
-  b.body.material.color.set(i===n?'#ffd23f':'#FF6B4A');
-  b.lamp.material.emissive.set(i===n?'#ffcc00':'#000000');
-  b.g.scale.setScalar(i===n?1.5:1);
- });
-}
-items.forEach((li,i)=>li.querySelector('button').onclick=()=>pick(i));
-pick(0);
-
-const stops=[
- [[0,8,28],[0,7,-6]],
- [[-20,8,13],[-7,5,-8]],
- [[-9,9,15],[5,0,-5]],
- [[18,7,9],[6,2,-8]],
- [[10,11,12],[15,2,-16]],
- [[-4,5,4],[-2,6,-20]],
- [[0,15,34],[4,6,-20]]
-].map(s=>s.map(v=>new THREE.Vector3(...v)));
-const secs=[...document.querySelectorAll('section')];
-const pos=new THREE.Vector3(),look=new THREE.Vector3(),a=new THREE.Vector3(),b=new THREE.Vector3();
-
-function progress(){
- let i=0;
- while(i<secs.length-1&&scrollY>=secs[i+1].offsetTop)i++;
- const next=secs[i+1];
- const f=next?(scrollY-secs[i].offsetTop)/(next.offsetTop-secs[i].offsetTop):0;
- return i+Math.min(Math.max(f,0),1);
-}
-function resize(){
- R.setSize(innerWidth,innerHeight,false);
- cam.aspect=innerWidth/innerHeight;
- cam.fov=cam.aspect<.8?72:50;
- cam.updateProjectionMatrix();
-}
-addEventListener('resize',resize);
-resize();
-
-const wp=waterGeo.attributes.position;
-let first=true;
-R.setAnimationLoop(ms=>{
- const t=still?0:ms/1000;
- for(let i=0;i<wp.count;i++)wp.setY(i,wave(wp.getX(i),wp.getZ(i),t));
- wp.needsUpdate=true;
- waterGeo.computeVertexNormals();
- boats.forEach((g,i)=>{g.position.y=wave(g.position.x,g.position.z,t);g.rotation.z=Math.sin(t+i)*.05;});
- buoys.forEach(o=>{o.g.position.y=wave(o.g.position.x,o.g.position.z,t);o.g.rotation.z=Math.sin(t*1.3+o.phase)*.12;});
- clouds.forEach((g,i)=>g.position.x=((-60+i*15+t*.8+80)%160)-80);
- gulls.forEach(o=>{
-  const q=t*.35+o.i*1.1;
-  o.g.position.set(Math.cos(q)*(9+o.i)-4,12+(o.i%3)*1.5,Math.sin(q)*(6+o.i)-10);
-  o.g.rotation.y=-q;
-  o.l.rotation.z=Math.sin(t*6+o.i)*.5;
-  o.r.rotation.z=-o.l.rotation.z;
- });
- beam.rotation.y=t*.7;
-
- const p=progress(),i=Math.min(Math.floor(p),stops.length-2),f=THREE.MathUtils.smoothstep(p-i,0,1);
- a.lerpVectors(stops[i][0],stops[i+1][0],f);
- b.lerpVectors(stops[i][1],stops[i+1][1],f);
- const k=first||still?1:.08;
- pos.lerp(a,k);look.lerp(b,k);first=false;
- cam.position.copy(pos);
- cam.lookAt(look);
-
- const d=THREE.MathUtils.smoothstep(p,2,6);
- sky.material.uniforms.top.value.lerpColors(skyTop,duskTop,d);
- sky.material.uniforms.low.value.lerpColors(skyLow,duskLow,d);
- scene.fog.color.lerpColors(skyLow,duskLow,d);
- sun.position.y=30-d*24;
- hemi.intensity=1.6-d*.6;
- R.render(scene,cam);
-});
-</script>
+<script type="module" src="/src/main.ts"></script>
 </body>
 </html>
