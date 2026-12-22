@@ -180,4 +180,4 @@ for d_ in range(9):
         if d_ == 1: [blob('paint', (x, s * (y_ + 1), z0 + 1.6), (5, 1.7, 1.5), col=ORANGE, g=g) for x in range(-100, 80, 16)]
 box('paint', -60, 0, 39, 26, 12, 12, col=(.05, .13, .32), g=g); box('paint', 60, 0, 39, 16, 26, 4, col=HW, g=g); ball('paint', (30, 0, 42), 4, 16, 8, col=HW, g=g)
 # channel markers use the scanned buoys
-for i, (x, y, k) in enumerate(((-250, -160, 'buoy'), (-60, -190, 'marker'), (190, -185, 'buoy'), (330, -230, 'marker'), (-190, -330, 'marker'), (20, -360, 'buoy'), (520, -210, 'buoy'))): put(k, x, y, 0, s=2.6 if k == 'buoy' else .9)
+for i, (x, y, k) in enumerate(((-222, -196, 'buoy'), (-60, -190, 'marker'), (190, -185, 'buoy'), (330, -230, 'marker'), (-190, -330, 'marker'), (20, -360, 'buoy'), (520, -210, 'buoy'))): put(k, x, y, 0, s=2.6 if k == 'buoy' else .9)
