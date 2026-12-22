@@ -143,9 +143,9 @@ export async function createWorld(canvas: HTMLCanvasElement, sections: HTMLEleme
       const { name } = node.material as THREE.Material;
       node.material = material(name);
       node.material.name = name;
-      node.castShadow = !/terrain|puddle|line|yellow|asphalt|parking|turf|court|paver|poolwater|glass|blind/.test(name);
+      node.castShadow = !/terrain|puddle|guide|signblue|line|yellow|asphalt|parking|turf|court|paver|poolwater|glass|blind/.test(name);
       node.receiveShadow = true;
-      if (reflected && !/line|yellow|blind|parking|turf|court|paver/.test(name)) node.layers.enable(1);
+      if (reflected && !/guide|signblue|line|yellow|blind|parking|turf|court|paver/.test(name)) node.layers.enable(1);
     });
   dress(campus, true);
   dress(props, false);
@@ -175,7 +175,10 @@ export async function createWorld(canvas: HTMLCanvasElement, sections: HTMLEleme
   scene.add(water);
 
   const part = (name: string) => campus.getObjectByName(name)!;
-  const flood = part('static_puddle');
+  const flood = part('highwater_puddle');
+  const highwater = part('highwater');
+  const guide = part('guide');
+  const parking = stops.findIndex((stop) => stop.id === 'parking');
   const ship = part('ship');
   const tug = part('tug');
   const leaf = part('leaf');
@@ -224,9 +227,10 @@ export async function createWorld(canvas: HTMLCanvasElement, sections: HTMLEleme
     const span = tops[i + 1] - tops[i];
     const part_ = THREE.MathUtils.clamp((scroll - tops[i]) / span, 0, 1);
     const k = THREE.MathUtils.smoothstep(part_, 0.06, 0.94);
-    eyeGoal.fromArray(stops[i].eye).lerp(next.fromArray(stops[i + 1].eye), k);
+    const view = (n: number) => (innerWidth < 800 && stops[n].narrow) || stops[n];
+    eyeGoal.fromArray(view(i).eye).lerp(next.fromArray(view(i + 1).eye), k);
     eyeGoal.y += Math.sin(k * Math.PI) * (stops[i].hop ?? 0); // rise over roofs between stops
-    lookGoal.fromArray(stops[i].look).lerp(next.fromArray(stops[i + 1].look), k);
+    lookGoal.fromArray(view(i).look).lerp(next.fromArray(view(i + 1).look), k);
     eye.lerp(eyeGoal, ease);
     look.lerp(lookGoal, ease);
     if (pose) { eye.fromArray(pose.eye); look.fromArray(pose.look); }
@@ -240,6 +244,14 @@ export async function createWorld(canvas: HTMLCanvasElement, sections: HTMLEleme
     camera.updateMatrixWorld();
 
     wind.value = time;
+    // the parking guide shows only around its own stop, and the flood leaves that road clear
+    const glow = THREE.MathUtils.smoothstep(1 - Math.abs(i + k - parking), 0.35, 0.85);
+    guide.visible = glow > 0.01;
+    guide.children.forEach((mesh) => {
+      const paint = (mesh as THREE.Mesh).material as THREE.MeshBasicMaterial;
+      paint.opacity = glow * (paint.name === 'guidefill' ? 0.3 : 1);
+    });
+    highwater.visible = i + k < parking - 1.5;
     const cycle = THREE.MathUtils.smoothstep(Math.sin((time / 70) * Math.PI * 2), 0.55, 0.95);
     leaf.quaternion.setFromAxisAngle(leafAxis, cycle * 1.05);
     const lap = (time * 2.6) % 900;

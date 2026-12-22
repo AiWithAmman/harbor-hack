@@ -30,6 +30,8 @@ section:not(:last-child){margin-bottom:55vh}
 .panel p+p{margin-top:12px}
 .panel .btn{margin-top:6px}
 #join .btn{margin-top:24px}
+.actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:22px}
+.actions .btn{margin:0;padding:12px 18px}
 .panel .place{margin-top:20px;color:var(--signal);font-weight:600;font-size:15px}
 table{width:100%;border-collapse:collapse;margin-bottom:16px;font-variant-numeric:tabular-nums}
 td{padding:10px 0;border-bottom:1px solid #ffffff38;vertical-align:top;line-height:1.4}
@@ -45,7 +47,7 @@ summary{cursor:pointer;font-weight:650}
  body{font-size:16px}
  nav{padding:14px 18px}
  nav div a:not(.btn){display:none}
- main::before{background:linear-gradient(0deg,rgba(var(--sea),.9) 0%,rgba(var(--sea),.72) 38%,rgba(var(--sea),0) 70%)}
+ main::before{background:linear-gradient(0deg,rgba(var(--sea),.9) 0%,rgba(var(--sea),.74) 42%,rgba(var(--sea),.5) 66%,rgba(var(--sea),0) 90%)}
  section,#top{align-items:flex-end;padding:84px 18px 30px}
  h1{font-size:clamp(44px,14vw,72px)}
 }

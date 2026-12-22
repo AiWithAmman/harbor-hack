@@ -114,7 +114,9 @@ export function material(name: string): THREE.Material {
     made = new THREE.MeshStandardMaterial({ color: name === 'glass' ? 0x6f8ea0 : 0x20262b, vertexColors: true, roughness: 0.07, metalness: 0.72, envMapIntensity: 1.15 });
     if (name === 'glass') panes(made as THREE.MeshStandardMaterial);
   } else if (name === 'poolwater') made = new THREE.MeshStandardMaterial({ color: 0x1d8fae, roughness: 0.08, envMapIntensity: 1.2 });
-  else if (name === 'puddle') made = puddle();
+  else if (name.startsWith('guide') || name === 'signblue') {
+    made = new THREE.MeshBasicMaterial({ color: { guide: 0xffb81f, guidefill: 0xffc845, guidewhite: 0xffffff, signblue: 0x0a4fc4 }[name], transparent: true, fog: false, depthWrite: name !== 'guidefill', side: name === 'guide' ? THREE.DoubleSide : THREE.FrontSide });
+  } else if (name === 'puddle') made = puddle();
   else if (name === 'amber') made = new THREE.MeshStandardMaterial({ color: 0x6b3a05, emissive: 0xffa21a, emissiveIntensity: 1.4 });
   else if (name === 'clockface') made = new THREE.MeshStandardMaterial({ color: 0xf4efe2, roughness: 0.4 });
   else if (name === 'redlamp') made = new THREE.MeshStandardMaterial({ color: 0x551008, emissive: 0xff2a12, emissiveIntensity: 1.6 });

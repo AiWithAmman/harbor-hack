@@ -3,6 +3,7 @@ export interface Stop {
   html: string;
   eye: [number, number, number];
   look: [number, number, number];
+  narrow?: { eye: [number, number, number]; look: [number, number, number] }; // phone camera
   hop?: number; // extra height on the way to the next stop
   axis?: [number, number]; // direction of the bridge deck, east and north
 }
@@ -57,9 +58,15 @@ export const stops: Stop[] = [
     html: `<h2>What judges look for</h2><table><tr><td>You understand the problem</td><td>30</td></tr><tr><td>It is useful and creative</td><td>30</td></tr><tr><td>The demo or prototype works</td><td>20</td></tr><tr><td>Your pitch and answers</td><td>20</td></tr></table><h3>Awards</h3><p>Best Overall, Best Design and Best Beginner Team. A beginner team has at least half its members at their first hackathon.</p>`,
   },
   {
+    id: 'parking',
+    eye: [-292, 100, -14], look: [-56, 0, -204], hop: 14,
+    narrow: { eye: [-345, 122, 58], look: [-150, 0, -128] },
+    html: `<h2>Two free places to park</h2><p><b>Lot 1</b> is beside the Academic Complex. Cross the Pelican Island bridge, take the first right into campus and it is on your left.</p><p><b>Lot 2</b> is between the student center and the library. Use it if Lot 1 is full.</p><div class="actions"><a class="btn" href="https://www.google.com/maps/dir/?api=1&destination=29.315820,-94.819767" target="_blank" rel="noopener">Directions to Lot 1</a><a class="btn" href="https://www.google.com/maps/dir/?api=1&destination=29.315706,-94.817196" target="_blank" rel="noopener">Directions to Lot 2</a></div>`,
+  },
+  {
     id: 'faq',
     eye: [150, 9, 126], look: [128, 5, 34], hop: 30,
-    html: `<h2>Good to know</h2><details><summary>Who can join?</summary><p>Anyone. You do not have to be a TAMUG student.</p></details><details><summary>Do I need to know how to code?</summary><p>No. A Figma prototype or a data project counts.</p></details><details><summary>Do I need a team?</summary><p>No. We will match you with one before the event.</p></details><details><summary>What should I bring?</summary><p>Your laptop and a charger.</p></details><details><summary>Will there be food?</summary><p>Yes, snacks are available throughout the hackathon.</p></details><details><summary>How do I submit my project?</summary><p>Post it on Devpost by 1:30. It is free.</p></details><details><summary>What are the rules?</summary><p>Build it during the event, say which AI tools you used and label any sample data.</p></details><details><summary>Will there be workshops?</summary><p>Yes, the week before: AI tools, Python, Figma and pitching.</p></details><h3>Sponsors</h3><p>$100 for your logo on the event slides, $250 adds a judge seat, $500 adds a named prize and a short talk.</p>`,
+    html: `<h2>Good to know</h2><details><summary>Who can join?</summary><p>Anyone. You do not have to be a TAMUG student.</p></details><details><summary>Do I need to know how to code?</summary><p>No. A Figma prototype or a data project counts.</p></details><details><summary>Do I need a team?</summary><p>No. We will match you with one before the event.</p></details><details><summary>What should I bring?</summary><p>Your laptop and a charger.</p></details><details><summary>Where do I park?</summary><p>There are two free lots, by the Academic Complex and by the student center. <a href="#parking">See them on the campus</a>.</p></details><details><summary>Will there be food?</summary><p>Yes, snacks are available throughout the hackathon.</p></details><details><summary>How do I submit my project?</summary><p>Post it on Devpost by 1:30. It is free.</p></details><details><summary>What are the rules?</summary><p>Build it during the event, say which AI tools you used and label any sample data.</p></details><details><summary>Will there be workshops?</summary><p>Yes, the week before: AI tools, Python, Figma and pitching.</p></details><h3>Sponsors</h3><p>$100 for your logo on the event slides, $250 adds a judge seat, $500 adds a named prize and a short talk.</p>`,
   },
   {
     id: 'join',

@@ -89,17 +89,33 @@ for ln, off, d, n in ((M.parkway, -2.6, 0, 9), (M.parkway, 2.6, math.pi, 9), (M.
 wet = []
 for i in range(26):
     q = M.parkway.interpolate(ft + random.uniform(-22, 22)); wet.append(Point(q.x + random.uniform(-8, 8), q.y + random.uniform(-6, 6)).buffer(random.uniform(3, 7.5), 10))
-flat('puddle', unary_union(wet).buffer(2).buffer(-2.6).buffer(.6), G + .135)
+flat('puddle', unary_union(wet).buffer(2).buffer(-2.6).buffer(.6), G + .135, g='highwater')
 for t, side in ((ft - 31, 1), (ft + 31, -1)):
     a, b = M.parkway.interpolate(t), M.parkway.interpolate(t + 1); h = math.atan2(b.y - a.y, b.x - a.x); u, v = np.array((math.cos(h), math.sin(h))), np.array((-math.sin(h), math.cos(h)))
     for o in (-3.4, 0, 3.4):
         m = np.array((a.x, a.y)) + v * o
         for zz in (.45, .95):
-            for k in range(8): e = m + v * (-1.2 + .3 * k + .15); box('paint', *e, G + zz, .05, .3, .26, h, (.85, .22, .02) if k % 2 else (.92, .92, .9))
-        for s in (-1.05, 1.05): e = m + v * s; box('paint', *e, G + .07, .06, .06, 1.35, h, (.85, .85, .83)); box('paint', *e, G + .07, .7, .08, .07, h, (.7, .7, .7)); ball('amber', (*e, G + 1.52), .1, 10, 6)
-    m = np.array((a.x, a.y)) - v * 7.4; rod('paint', (*m, G), (*m, G + 2.9), .035, 8, col=(.55, .56, .57)); n_ = u * -side; o3 = np.array((*(m + n_ * .05), G + 2.5)); w_ = np.array((*v, 0)); up = np.array((0, 0, 1)); d_ = .62
-    for nn, cc in ((0, (.03, .03, .03)), (.006, (.95, .55, .02))): q = [o3 + np.array((*n_, 0)) * nn + x * (d_ - nn * 6) for x in (w_, up, -w_, -up)]; face('paint', q, cc); face('paint', q[::-1], cc)
-    tu = np.cross(up, (*n_, 0)); text('paint', 'HIGH\nWATER', o3 + np.array((*n_, 0)) * .012 + up * .04, tu, (*n_, 0), .24, col=(.02, .02, .02), depth=.004)
+            for k in range(8): e = m + v * (-1.2 + .3 * k + .15); box('paint', *e, G + zz, .05, .3, .26, h, (.85, .22, .02) if k % 2 else (.92, .92, .9), g='highwater')
+        for s in (-1.05, 1.05): e = m + v * s; box('paint', *e, G + .07, .06, .06, 1.35, h, (.85, .85, .83), g='highwater'); box('paint', *e, G + .07, .7, .08, .07, h, (.7, .7, .7), g='highwater'); ball('amber', (*e, G + 1.52), .1, 10, 6, g='highwater')
+    m = np.array((a.x, a.y)) - v * 7.4; rod('paint', (*m, G), (*m, G + 2.9), .035, 8, col=(.55, .56, .57), g='highwater'); n_ = u * -side; o3 = np.array((*(m + n_ * .05), G + 2.5)); w_ = np.array((*v, 0)); up = np.array((0, 0, 1)); d_ = .62
+    for nn, cc in ((0, (.03, .03, .03)), (.006, (.95, .55, .02))): q = [o3 + np.array((*n_, 0)) * nn + x * (d_ - nn * 6) for x in (w_, up, -w_, -up)]; face('paint', q, cc, 'highwater'); face('paint', q[::-1], cc, 'highwater')
+    tu = np.cross(up, (*n_, 0)); text('paint', 'HIGH\nWATER', o3 + np.array((*n_, 0)) * .012 + up * .04, tu, (*n_, 0), .24, col=(.02, .02, .02), depth=.004, g='highwater')
+
+# free event parking: two lit lots with signs, and the drive in from the bridge
+EYE = np.array((-292.0, 14.0)); SGN = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'archivo-sign.ttf')
+for label, li, low, big in (('P1', 1, 15, 1.0), ('P2', 4, 25, 1.35)):
+    park = M.lots[li].difference(M.roads.buffer(.4)); park = max(getattr(park, 'geoms', [park]), key=lambda q: q.area)
+    flat('guidefill', park, G + .13, g='guide'); flat('guide', park.buffer(.2).difference(park.buffer(-1.1)), G + .15, g='guide')
+    sc = np.array(park.centroid.coords[0]); fw = EYE - sc; fw /= np.linalg.norm(fw); rt = np.array((-fw[1], fw[0]))
+    rod('guidewhite', (*(sc - fw * .4), G), (*(sc - fw * .4), low + 1), .28 * big, 12, g='guide')
+    for m, w, z0, z1, off in (('guidewhite', 7.4, 0, 15.8, 0), ('signblue', 6.9, .5, 15.3, .08), ('signblue', 6.9, .5, 15.3, -.08)):
+        p, q = sc - rt * w * big + fw * off, sc + rt * w * big + fw * off; f = [(*p, low + z0 * big), (*q, low + z0 * big), (*q, low + z1 * big), (*p, low + z1 * big)]; face(m, f if off >= 0 else f[::-1], g='guide')
+    text('guidewhite', label, (*(sc + fw * .16), low + 6.3 * big), (*rt, 0), (*fw, 0), 8.6 * big, 'guide', depth=.01, font=SGN); text('guidewhite', 'FREE', (*(sc + fw * .16), low + 2.1 * big), (*rt, 0), (*fw, 0), 3.5 * big, 'guide', depth=.01, font=SGN)
+drive = LineString([P(*q) for q in ((331, 152), (354, 109), (380, 60), (388, 52), (398, 55), (425, 73), (433, 78), (437, 72), (446, 52))])
+for t in np.arange(4, drive.length - 3, 10):
+    a, m = drive.interpolate(t - 1), drive.interpolate(t + 1); u = np.array((m.x - a.x, m.y - a.y)); u /= np.linalg.norm(u); v = np.array((-u[1], u[0])); o = np.array(drive.interpolate(t).coords[0]) - v * 2.2
+    for s in (1, -1):
+        q = [o + u * 3.4, o + u * 1.3, o - u * 1.9 + v * s * 2.4, o + u * .2 + v * s * 2.4]; face('guide', [(*p, G + .17) for p in (q[::-1] if s > 0 else q)], g='guide')
 
 # ---------------------------------------------------------------- buildings
 z = G + .08
