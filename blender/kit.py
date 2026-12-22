@@ -212,9 +212,9 @@ def building(pts, z, floors, fh, mat, roof='roofgravel', cap='frame', parapet=.9
     return top + parapet
 
 
-def text(mat, s, origin, u, n, size, g='static', col=(1, 1, 1), align='CENTER', depth=.06):
+def text(mat, s, origin, u, n, size, g='static', col=(1, 1, 1), align='CENTER', depth=.06, font=None):
     """Raised lettering on a wall."""
-    c = bpy.data.curves.new('t', 'FONT'); c.body = s; c.size = size; c.align_x = align; c.extrude = depth; c.resolution_u = 2
+    c = bpy.data.curves.new('t', 'FONT'); c.body = s; c.font = bpy.data.fonts.load(font, check_existing=True) if font else c.font; c.size = size; c.align_x = align; c.extrude = depth; c.resolution_u = 2
     o = bpy.data.objects.new('t', c); bpy.context.collection.objects.link(o)
     me = o.to_mesh(); u, n, o3 = np.array(u, float), np.array(n, float), np.array(origin, float); up = np.cross(n, u)
     for p in me.polygons:

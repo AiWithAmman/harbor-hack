@@ -117,6 +117,9 @@ r = math.atan2(u[1], u[0]); mid = (s0 + s1) / 2 + n * .75; ll = math.dist(s0, s1
 box('paint', *mid, z0 - .7, ll + 1.4, 1.6, .7, r, MAROON, bottom=True); box('paint', *mid, z1, ll + 1.4, 1.6, .7, r, MAROON, bottom=True)
 for q in (s0, s1): q = q + n * .75; box('paint', *q, z0 - .7, .7, 1.6, z1 - z0 + 1.4, r, MAROON)
 curtain(tuple(s0 + n * 1.0), tuple(s1 + n * 1.0), z0, z1, 1.6, 2.3) if u[0] * n[1] - u[1] * n[0] < 0 else curtain(tuple(s1 + n * 1.0), tuple(s0 + n * 1.0), z0, z1, 1.6, 2.3)
+# event sign on the glass, inside the maroon frame
+sm = (s0 + s1) / 2 + n * 1.24 + np.array((-n[1], n[0])) * 3.6
+text('paint', 'HarborHack', (*sm, (z0 + z1) / 2 - 1.55), (-n[1], n[0], 0), (*n, 0), 4.5, col=(.66, .66, .65), depth=.09, font=os.path.join(os.path.dirname(os.path.abspath(__file__)), 'archivo-sign.ttf'))
 head = ccw([a, b, e, f]); H = 4 * FH + .9
 for p, q in zip(head, head[1:] + head[:1]):
     uu = unit(p, q); nn = np.array((uu[1], -uu[0])); LL = math.dist(p, q); rr = math.atan2(uu[1], uu[0]); m = np.add(lerp(p, q, .5), 0)
