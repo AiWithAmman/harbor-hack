@@ -1,15 +1,24 @@
-import '@fontsource/big-shoulders-display/latin-900';
-import '@fontsource/ibm-plex-sans-condensed/latin-400.css';
-import '@fontsource/ibm-plex-sans-condensed/latin-700.css';
-import '@fontsource/courier-prime/latin-400.css';
-import '@fontsource/courier-prime/latin-700.css';
+import '@fontsource/young-serif/latin-400';
+import '@fontsource/figtree/latin-400';
+import '@fontsource/figtree/latin-700';
 import './style.css';
-import { buildUI } from './ui';
-import { createFlood } from './flood';
+import { stops } from './content';
+import { createWorld } from './world';
 
-buildUI();
+const main = document.querySelector('main')!;
+for (const stop of stops) {
+  const section = document.createElement('section');
+  section.id = stop.id;
+  section.innerHTML = `<div class="panel">${stop.html}</div>`;
+  main.append(section);
+}
 
-document.fonts
-  .load('900 100px "Big Shoulders Display"')
-  .then(() => createFlood(document.querySelector<HTMLCanvasElement>('#c')!))
-  .catch((error) => console.error('3D water is not available', error));
+const loading = document.querySelector<HTMLElement>('#loading')!;
+createWorld(document.querySelector<HTMLCanvasElement>('#c')!, [...main.querySelectorAll('section')], (share) => {
+  loading.textContent = `Loading the harbor ${Math.round(share * 100)}%`;
+})
+  .then(() => loading.remove())
+  .catch((error) => {
+    console.error(error);
+    loading.textContent = 'The 3D harbor could not load. All the event details are still here.';
+  });

@@ -1,20 +1,26 @@
 # Harbor Hack
 
-Website for Harbor Hack at TAMUG, built with TypeScript, three.js and Vite.
-
-## Run
+Website for Harbor Hack at TAMUG: a realistic 3D Texas A&M Galveston campus on Pelican Island, built with Blender, three.js and TypeScript.
 
     npm install
     npm run dev
-
-## Publish on GitHub Pages
-
     npm run build
 
-Commit the `docs` folder, then in Settings > Pages choose branch `main` and folder `/docs`.
+GitHub Pages serves the `docs` folder.
 
-## Change things
+- Text and camera stops: `src/content.ts`
+- Lighting, shadows, tour and motion: `src/world.ts`
+- Surfaces: `src/materials.ts`, water: `src/water.ts`
+- Campus layout: `blender/plan.py`, models: `blender/campus.py` (writes `public/world`)
 
-- Text for problems and schedule: `src/content.ts`
-- Other text: `index.html`
-- Flood water and headline: `src/flood.ts`
+## Rebuilding the 3D files
+
+Only needed after changing the models. Needs Python with `bpy shapely mapbox_earcut scipy opencv-python`.
+
+1. In an empty work folder run `tools/download.py`, then `blender/trees.py` (once each for `oak`, `bush`, `shrub`), `blender/branches.py` and `blender/scans.py`. The trees also need each plant's alpha map from Poly Haven saved as `mod/<name>/alpha.png`.
+2. In this folder run `python blender/campus.py`, `node tools/pack.mjs <work folder>/out` and `python tools/textures.py <work folder>`.
+3. Delete the PNG files in `public/world` and run `npm run build`.
+
+## Credits
+
+Sky, textures and scanned models: [Poly Haven](https://polyhaven.com) (CC0). Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright).

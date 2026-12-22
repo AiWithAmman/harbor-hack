@@ -1,0 +1,94 @@
+import * as THREE from 'three';
+import { HAZE, REGION, mirror as shared, noise, texture } from './materials';
+
+/** Galveston Channel: planar reflection, spectrum waves, silt colour and shore foam. */
+export class Harbor extends THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial> {
+  private readonly mirror = new THREE.PerspectiveCamera();
+  private readonly target: THREE.WebGLRenderTarget;
+  private readonly plane = new THREE.Plane();
+  private readonly clip = new THREE.Vector4();
+
+  constructor(size: number, sun: THREE.Vector3, sunColor: THREE.Color) {
+    const target = new THREE.WebGLRenderTarget(size, size / 2, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
+    const material = new THREE.ShaderMaterial({
+      uniforms: {
+        reflection: shared.reflection, project: shared.project, waves: { value: texture('waves') }, depthMap: { value: texture('depth', false, false) }, grain: { value: noise() },
+        region: { value: REGION }, sun: { value: sun }, sunColor: { value: sunColor }, haze: { value: HAZE }, time: { value: 0 }, fogDensity: { value: 0 },
+      },
+      vertexShader: `uniform mat4 project; varying vec4 vShot; varying vec3 vSpot; void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vSpot = w.xyz; vShot = project * w; gl_Position = projectionMatrix * viewMatrix * w; }`,
+      fragmentShader: `
+        uniform sampler2D reflection, waves, depthMap, grain; uniform vec4 region; uniform vec3 sun, sunColor, haze; uniform float time, fogDensity; varying vec4 vShot; varying vec3 vSpot;
+        vec3 wave(vec2 p){ vec3 t = texture2D(waves, p).rgb; return vec3(t.rg * 2.0 - 1.0, t.b); }
+        void main(){
+          vec2 p = vSpot.xz; vec3 toEye = cameraPosition - vSpot; float range = length(toEye); vec3 v = toEye / range;
+          float gust = texture2D(grain, p * 0.0016 + time * 0.0006).r;
+          vec3 w1 = wave(p / 61.0 + time * vec2(0.010, 0.006)), w2 = wave(mat2(0.8, 0.6, -0.6, 0.8) * p / 23.0 + time * vec2(-0.018, 0.021)), w3 = wave(mat2(0.3, 0.95, -0.95, 0.3) * p / 7.3 + time * vec2(0.05, -0.034));
+          vec2 slope = w1.xy * 0.55 + w2.xy * 0.6 + w3.xy * 0.5 * smoothstep(260.0, 20.0, range);
+          vec2 at = (p - region.xy) / region.zw; float depth = 1.0;
+          if (at.x > 0.0 && at.x < 1.0 && at.y > 0.0 && at.y < 1.0) depth = texture2D(depthMap, vec2(at.x, 1.0 - at.y)).r;
+          float strength = mix(0.17, 0.3, gust) * mix(0.35, 1.0, smoothstep(0.0, 0.4, depth));
+          vec3 n = normalize(vec3(slope.x * strength, 1.0, slope.y * strength));
+          vec3 flat_ = normalize(vec3(n.x, n.y * (1.0 + range * 0.0012), n.z));
+          float fres = 0.02 + 0.98 * pow(1.0 - max(0.0, dot(flat_, v)), 5.0); fres = min(fres, 0.82);
+          vec2 shot = vShot.xy / vShot.w; vec2 off = vec2(n.x, n.z) * vec2(0.22, 0.42) * min(1.0, 14.0 / sqrt(range + 20.0));
+          vec3 mirrored = textureLod(reflection, clamp(shot + off, 0.001, 0.999), 0.6).rgb;
+          float swell = (w1.z - 0.5) * 0.6 + (w2.z - 0.5) * 0.4;
+          vec3 deep = mix(vec3(0.028, 0.072, 0.082), vec3(0.052, 0.118, 0.112), clamp(0.5 + swell * 1.6 + (gust - 0.5) * 0.7, 0.0, 1.0));
+          vec3 shoal = vec3(0.21, 0.205, 0.135); vec3 body = mix(shoal, deep, smoothstep(0.0, 0.5, depth));
+          body *= 0.75 + 0.6 * max(0.0, sun.y);
+          vec3 h = normalize(sun + v); float glint = pow(max(0.0, dot(n, h)), 420.0) * 9.0 + pow(max(0.0, dot(n, h)), 60.0) * 0.12;
+          vec3 color = mix(body, mirrored, fres) + sunColor * glint * 0.42;
+          float lace = texture2D(grain, p * 0.16 + vec2(time * 0.012, 0.0)).r * 0.6 + texture2D(grain, p * 0.61 - time * 0.02).r * 0.4;
+          float edge = depth + 0.02 * sin(time * 0.7 + lace * 9.0 + p.x * 0.05); float foam = smoothstep(0.075, 0.01, edge) * smoothstep(0.42, 0.62, lace) * step(0.002, depth);
+          foam += smoothstep(0.86, 1.0, w2.z * 0.6 + w3.z * 0.5) * smoothstep(0.62, 0.8, gust) * 0.5 * smoothstep(420.0, 60.0, range);
+          color = mix(color, vec3(0.78, 0.8, 0.78), clamp(foam, 0.0, 0.85));
+          float air = 1.0 - exp(-fogDensity * fogDensity * range * range); color = mix(color, haze, air);
+          float alpha = smoothstep(0.0, 0.055, depth);
+          gl_FragColor = vec4(color, max(alpha, 0.0));
+          #include <tonemapping_fragment>
+          #include <colorspace_fragment>
+        }`,
+      transparent: true,
+    });
+    super(new THREE.PlaneGeometry(9000, 9000), material);
+    this.target = target;
+    shared.reflection.value = target.texture;
+    this.rotation.x = -Math.PI / 2;
+    this.renderOrder = 1;
+  }
+
+  /** Draws the scene upside down through the surface. Only layer 1 is reflected. */
+  reflect(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.PerspectiveCamera, level = 0, hidden?: THREE.Object3D): void {
+    const { mirror } = this;
+    const direction = camera.getWorldDirection(new THREE.Vector3());
+    mirror.position.copy(camera.position).setY(2 * level - camera.position.y);
+    mirror.up.set(0, 1, 0);
+    mirror.lookAt(mirror.position.x + direction.x, mirror.position.y - direction.y, mirror.position.z + direction.z);
+    mirror.near = camera.near;
+    mirror.far = camera.far;
+    mirror.projectionMatrix.copy(camera.projectionMatrix);
+    mirror.updateMatrixWorld();
+    mirror.layers.set(1);
+    this.material.uniforms.project.value.set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1).multiply(mirror.projectionMatrix).multiply(mirror.matrixWorldInverse);
+    // clip everything under the water with an oblique near plane
+    this.plane.set(new THREE.Vector3(0, 1, 0), 0.05 - level).applyMatrix4(mirror.matrixWorldInverse);
+    const { clip } = this;
+    clip.set(this.plane.normal.x, this.plane.normal.y, this.plane.normal.z, this.plane.constant);
+    const e = mirror.projectionMatrix.elements;
+    const q = new THREE.Vector4((Math.sign(clip.x) + e[8]) / e[0], (Math.sign(clip.y) + e[9]) / e[5], -1, (1 + e[10]) / e[14]);
+    clip.multiplyScalar(2 / clip.dot(q));
+    e[2] = clip.x; e[6] = clip.y; e[10] = clip.z + 1; e[14] = clip.w;
+    this.visible = false;
+    if (hidden) hidden.visible = false;
+    shared.onRoad.value = level > 0 ? 1 : 0;
+    const tone = renderer.toneMapping;
+    renderer.toneMapping = THREE.NoToneMapping;
+    renderer.setRenderTarget(this.target);
+    renderer.clear();
+    renderer.render(scene, mirror);
+    renderer.setRenderTarget(null);
+    renderer.toneMapping = tone;
+    this.visible = true;
+    if (hidden) hidden.visible = true;
+  }
+}

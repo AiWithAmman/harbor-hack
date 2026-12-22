@@ -1,2 +1,3 @@
 /// <reference types="vite/client" />
-declare module '@fontsource/big-shoulders-display/latin-900';
+declare module '@fontsource/*';
+declare module 'n8ao';

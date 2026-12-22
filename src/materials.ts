@@ -1,0 +1,280 @@
+import * as THREE from 'three';
+
+export const REGION = new THREE.Vector4(-560, -560, 1200, 890); // west, north edge (z), width, depth
+export const HAZE = new THREE.Color(0.66, 0.77, 0.9);
+export const wind = { value: 0 };
+/** Filled by the harbor's mirror pass and shared with the flooded road. */
+export const mirror = { reflection: { value: null as THREE.Texture | null }, project: { value: new THREE.Matrix4() }, onRoad: { value: 0 } };
+
+const base = `${import.meta.env.BASE_URL}textures/`;
+const loader = new THREE.TextureLoader();
+const pending: Promise<unknown>[] = [];
+
+/** Resolves once every texture requested so far has arrived. */
+export const texturesReady = () => Promise.all(pending);
+
+const kept = new Map<string, THREE.Texture>();
+
+/** Materials may be compiled several times, so shared maps are kept and never requested twice. */
+function shared(name: string, color = false, repeat = true): THREE.Texture {
+  if (!kept.has(name)) kept.set(name, texture(name, color, repeat));
+  return kept.get(name)!;
+}
+
+export function texture(name: string, color = false, repeat = true): THREE.Texture {
+  let done = () => {};
+  pending.push(new Promise<void>((resolve) => (done = resolve)));
+  const map = loader.load(`${base}${name}.webp`, done, undefined, done);
+  if (repeat) map.wrapS = map.wrapT = THREE.RepeatWrapping;
+  if (color) map.colorSpace = THREE.SRGBColorSpace;
+  map.anisotropy = 8;
+  return map;
+}
+
+export const noise = () => shared('noise');
+
+interface Look {
+  set?: string; // Poly Haven texture set
+  metres?: number; // size of one texture repeat
+  normal?: number;
+  rough?: number;
+  metal?: number;
+  panel?: [number, number]; // facade joints in metres
+  macro?: number; // large-scale weathering
+  tint?: number;
+  env?: number;
+}
+
+const looks: Record<string, Look> = {
+  limestone: { set: 'limestone', metres: 3, panel: [1.5, 0.75], macro: 0.16, tint: 1.25 },
+  stucco: { set: 'stucco', metres: 2.4, macro: 0.2, tint: 1.25, normal: 0.8 },
+  brick: { set: 'brick', metres: 2.2, macro: 0.16, tint: 1.25 },
+  redbrick: { set: 'redbrick', metres: 1.7, macro: 0.2, tint: 1.6 },
+  concrete: { set: 'concrete', metres: 4, macro: 0.32, tint: 1.05 },
+  asphalt: { set: 'asphalt', metres: 9, macro: 0.4, tint: 0.62, normal: 0.7 },
+  parking: { set: 'parking', metres: 5, macro: 0.5, tint: 0.5, normal: 0.6 },
+  paver: { set: 'paver', metres: 2.2, macro: 0.25, tint: 0.7 },
+  corrugated: { set: 'corrugated', metres: 2.6, macro: 0.25, tint: 1.3, metal: 0.15, rough: 0.8 },
+  seam: { set: 'corrugated', metres: 5, tint: 1.6, metal: 0.2, rough: 0.7 },
+  wood: { set: 'wood', metres: 2, macro: 0.25, tint: 1.1 },
+  roofgravel: { set: 'roof', metres: 3.5, macro: 0.35, tint: 0.8 },
+  palmtrunk: { set: 'palmbark', metres: 1.2, tint: 0.8 },
+  paint: { set: 'metal', metres: 5, normal: 0.12, rough: 0.62, macro: 0.05 },
+  hull: { set: 'metal', metres: 9, normal: 0.55, rough: 0.55, macro: 0.3 },
+  deck: { rough: 0.85, macro: 0.3 },
+  frame: { rough: 0.42, metal: 0.55, tint: 0.2 },
+  blind: { rough: 0.9, tint: 0.55 },
+  line: { rough: 0.75, tint: 0.72 },
+  yellow: { rough: 0.75 },
+  court: { rough: 0.85, macro: 0.15 },
+  tilewhite: { rough: 0.6, tint: 0.7 },
+  cloth: { rough: 0.95 },
+  carpaint: { rough: 0.32, metal: 0.25, env: 1.1 },
+  trim: { rough: 0.5 },
+};
+
+type Shader = Parameters<THREE.Material['onBeforeCompile']>[0];
+
+/** Adds world-space weathering and facade joints so repeats never show. */
+function weather(material: THREE.MeshStandardMaterial, look: Look): void {
+  material.onBeforeCompile = (shader: Shader) => {
+    shader.uniforms.grain = { value: noise() };
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vSpot; varying vec2 vMetres;')
+      .replace('#include <uv_vertex>', '#include <uv_vertex>\nvMetres = uv;')
+      .replace('#include <project_vertex>', '#include <project_vertex>\nvSpot = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+    const joints = look.panel
+      ? `vec2 size = vec2(${look.panel[0].toFixed(2)}, ${look.panel[1].toFixed(2)}); vec2 cell = vMetres / size; cell.x += 0.5 * mod(floor(cell.y), 2.0);
+         vec2 edge = abs(fract(cell) - 0.5) * size; vec2 wide = fwidth(vMetres) + 0.012;
+         vec2 seam = smoothstep(size * 0.5 - wide, size * 0.5, edge) * min(vec2(1.0), 0.024 / wide);
+         diffuseColor.rgb *= 1.0 - 0.6 * max(seam.x, seam.y);
+         diffuseColor.rgb *= 0.94 + 0.1 * fract(sin(dot(floor(cell), vec2(12.99, 78.23))) * 437.5);`
+      : '';
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform sampler2D grain; varying vec3 vSpot; varying vec2 vMetres;')
+      .replace(
+        '#include <color_fragment>',
+        `#include <color_fragment>
+         float g1 = texture2D(grain, vSpot.xz * 0.011 + vSpot.y * 0.017).r; float g2 = texture2D(grain, vec2(vSpot.x + vSpot.z, vSpot.y) * vec2(0.09, 0.045) + vSpot.xz * 0.06).r;
+         diffuseColor.rgb *= 1.0 + ${(look.macro ?? 0).toFixed(2)} * ((g1 - 0.5) * 1.5 + (g2 - 0.5) * 1.3);
+         ${joints}`,
+      );
+  };
+}
+
+const cache = new Map<string, THREE.Material>();
+
+export function material(name: string): THREE.Material {
+  const known = cache.get(name);
+  if (known) return known;
+  let made: THREE.Material;
+  if (name === 'terrain') made = terrain();
+  else if (name === 'turf') made = turf();
+  else if (name === 'glass' || name === 'carglass') {
+    made = new THREE.MeshStandardMaterial({ color: name === 'glass' ? 0x6f8ea0 : 0x20262b, vertexColors: true, roughness: 0.07, metalness: 0.72, envMapIntensity: 1.15 });
+    if (name === 'glass') panes(made as THREE.MeshStandardMaterial);
+  } else if (name === 'poolwater') made = new THREE.MeshStandardMaterial({ color: 0x1d8fae, roughness: 0.08, envMapIntensity: 1.2 });
+  else if (name === 'puddle') made = puddle();
+  else if (name === 'amber') made = new THREE.MeshStandardMaterial({ color: 0x6b3a05, emissive: 0xffa21a, emissiveIntensity: 1.4 });
+  else if (name === 'clockface') made = new THREE.MeshStandardMaterial({ color: 0xf4efe2, roughness: 0.4 });
+  else if (name === 'redlamp') made = new THREE.MeshStandardMaterial({ color: 0x551008, emissive: 0xff2a12, emissiveIntensity: 1.6 });
+  else if (name === 'frond' || name === 'reed') made = foliage(null, name === 'reed' ? 0x8a8a3e : 0x55702f, name === 'reed' ? 0.12 : 0.05);
+  else {
+    const look = looks[name] ?? {};
+    const std = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: look.rough ?? 1, metalness: look.metal ?? 0, envMapIntensity: look.env ?? 1 });
+    std.color.setScalar(2 * (look.tint ?? 1)); // vertex tints are stored at half strength
+    if (name === 'yellow') std.color.setRGB(1.1, 0.62, 0.08);
+    if (look.set) {
+      const repeat = 1 / (look.metres ?? 1);
+      const load = (kind: string, color = false) => {
+        const map = texture(`${look.set}_${kind}`, color);
+        map.repeat.setScalar(repeat);
+        return map;
+      };
+      if (look.set !== 'metal') std.map = load('color', true);
+      std.normalMap = load('normal');
+      std.normalScale.setScalar(look.normal ?? 1);
+      std.roughnessMap = load('arm');
+    }
+    weather(std, look);
+    made = std;
+  }
+  cache.set(name, made);
+  return made;
+}
+
+/** Each pane sits at a slightly different angle, the way real glazing breaks up a reflection. */
+function panes(glass: THREE.MeshStandardMaterial): void {
+  glass.onBeforeCompile = (shader: Shader) => {
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nattribute vec2 uv1x; varying vec2 vMetres;'.replace('attribute vec2 uv1x; ', ''))
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvMetres = uv;');
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying vec2 vMetres;')
+      .replace(
+        '#include <normal_fragment_maps>',
+        `vec2 pane = floor(vMetres / vec2(1.6, 2.1)); vec3 jig = fract(sin(vec3(dot(pane, vec2(12.9, 78.2)), dot(pane, vec2(39.3, 11.1)), dot(pane, vec2(73.1, 52.2)))) * 437.5) - 0.5;
+         normal = normalize(normal + jig * 0.035);`,
+      );
+  };
+}
+
+/** Leaves: keeps the round crown normals on both sides, adds light through the leaf and a little wind. */
+export function foliage(map: THREE.Texture | null, color: number, sway: number): THREE.MeshStandardMaterial {
+  const leaf = new THREE.MeshStandardMaterial({ color, map, vertexColors: true, side: THREE.DoubleSide, roughness: 0.85, envMapIntensity: 0.85, alphaTest: map ? 0.42 : 0, alphaToCoverage: !!map });
+  if (!map) leaf.color.multiplyScalar(2);
+  leaf.onBeforeCompile = (shader: Shader) => {
+    shader.uniforms.wind = wind;
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nuniform float wind;')
+      .replace(
+        '#include <begin_vertex>',
+        `#include <begin_vertex>
+         #ifdef USE_INSTANCING
+         vec2 spot = instanceMatrix[3].xz; float lift = max(0.0, transformed.y);
+         transformed.xz += ${sway.toFixed(3)} * vec2(sin(wind * 1.3 + spot.x * 0.2 + transformed.y), cos(wind * 1.1 + spot.y * 0.2 + transformed.x)) * min(1.0, lift * 0.5);
+         #endif`,
+      );
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <map_fragment>', map
+        ? `#include <map_fragment>
+           vec2 px = vMapUv * 1024.0; float mip = max(0.0, 0.5 * log2(max(dot(dFdx(px), dFdx(px)), dot(dFdy(px), dFdy(px))))); diffuseColor.a *= 1.0 + mip * 0.28;`
+        : '')
+      .replace('#include <normal_fragment_begin>', 'vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal; float faceDirection = 1.0;')
+      .replace(
+        '#include <lights_fragment_end>',
+        `#include <lights_fragment_end>
+         #if NUM_DIR_LIGHTS > 0
+         float through = pow(max(0.0, dot(-geometryViewDir, directionalLights[0].direction)), 2.0) * 0.5 + 0.16;
+         float shade = 1.0;
+         #if defined(USE_SHADOWMAP) && NUM_DIR_LIGHT_SHADOWS > 0
+         shade = receiveShadow ? getShadow(directionalShadowMap[0], directionalLightShadows[0].shadowMapSize, directionalLightShadows[0].shadowIntensity, directionalLightShadows[0].shadowBias, directionalLightShadows[0].shadowRadius, vDirectionalShadowCoord[0]) : 1.0;
+         #endif
+         reflectedLight.directDiffuse += directionalLights[0].color * diffuseColor.rgb * vec3(1.0, 1.15, 0.4) * through * shade * 0.2;
+         #endif`,
+      );
+  };
+  return leaf;
+}
+
+const surface = (map: string) => shared(map, map.endsWith('color'));
+
+function terrain(): THREE.MeshStandardMaterial {
+  const ground = new THREE.MeshStandardMaterial({ roughness: 0.95, envMapIntensity: 0.9 });
+  const maps = {
+      grain: { value: noise() },
+      mask: { value: shared('ground', false, false) },
+      region: { value: REGION },
+      lawnC: { value: surface('lawn_color') }, lawnN: { value: surface('lawn_normal') },
+      wildC: { value: surface('lawn2_color') }, wildN: { value: surface('lawn2_normal') },
+      sandC: { value: surface('sand_color') }, sandN: { value: surface('sand_normal') },
+      mudC: { value: surface('mud_color') }, mudN: { value: surface('mud_normal') },
+  };
+  ground.onBeforeCompile = (shader: Shader) => {
+    Object.assign(shader.uniforms, maps);
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vSpot;')
+      .replace('#include <project_vertex>', '#include <project_vertex>\nvSpot = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        '#include <common>',
+        `#include <common>
+         uniform sampler2D grain, mask, lawnC, lawnN, wildC, wildN, sandC, sandN, mudC, mudN; uniform vec4 region; varying vec3 vSpot;
+         vec3 bump;
+         // two scales of the same scan, mixed by noise, hide the repeat
+         vec3 mixed(sampler2D t, vec2 p, float s, float k){ return mix(texture2D(t, p / s).rgb, texture2D(t, mat2(0.8, 0.6, -0.6, 0.8) * p / (s * 2.7) + 0.37).rgb, k); }`,
+      )
+      .replace(
+        '#include <map_fragment>',
+        `vec2 p = vSpot.xz; vec2 at = (p - region.xy) / region.zw; vec3 m = vec3(0.0, 1.0, 0.0);
+         if (at.x > 0.0 && at.x < 1.0 && at.y > 0.0 && at.y < 1.0) m = texture2D(mask, vec2(at.x, 1.0 - at.y)).rgb;
+         float a = texture2D(grain, p * 0.0043).r, b = texture2D(grain, p * 0.031).r, c = texture2D(grain, p * 0.19).r; float k = smoothstep(0.35, 0.65, b);
+         m = clamp(m + (vec3(c, b, c) - 0.5) * 0.7 * m * (1.0 - m) * 4.0, 0.0, 1.0);
+         vec3 lawn = mixed(lawnC, p, 2.4, k); float ly = dot(lawn, vec3(0.3, 0.6, 0.1));
+         lawn = mix(vec3(ly), lawn, 0.75) * vec3(0.66, 0.92, 0.42); lawn *= mix(vec3(0.72, 0.8, 0.7), vec3(1.22, 1.12, 0.95), a) * (0.8 + 0.4 * c);
+         vec3 wild = mixed(wildC, p, 3.1, k); float wy = dot(wild, vec3(0.3, 0.6, 0.1)); wild = mix(vec3(wy), wild, 0.7) * mix(vec3(0.42, 0.56, 0.24), vec3(0.92, 0.86, 0.46), smoothstep(0.25, 0.75, a * 0.6 + b * 0.4));
+         vec3 sand = mixed(sandC, p, 3.4, k) * vec3(1.18, 1.1, 0.98) * (0.85 + 0.3 * b);
+         vec3 mud = mixed(mudC, p, 2.6, k) * vec3(0.7, 0.72, 0.6);
+         vec3 color = mix(lawn, wild, smoothstep(0.25, 0.75, m.g)); color = mix(color, mud, smoothstep(0.3, 0.8, m.b) * 0.75); color = mix(color, sand, smoothstep(0.3, 0.62, m.r));
+         float wet = smoothstep(0.55, 0.05, vSpot.y); color *= 1.0 - 0.48 * wet;
+         diffuseColor.rgb = color;
+         bump = mix(mixed(lawnN, p, 2.4, k), mixed(wildN, p, 3.1, k), m.g); bump = mix(bump, mixed(sandN, p, 3.4, k), smoothstep(0.3, 0.62, m.r)); bump = bump * 2.0 - 1.0;`,
+      )
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = roughness - 0.55 * wet;')
+      .replace('#include <normal_fragment_maps>', 'normal = normalize(normal + (viewMatrix * vec4(bump.x, 0.0, -bump.y, 0.0)).xyz * 0.8);');
+  };
+  return ground;
+}
+
+function turf(): THREE.MeshStandardMaterial {
+  const field = new THREE.MeshStandardMaterial({ color: 0x4d7a35, roughness: 0.95 });
+  field.map = texture('lawn_color', true);
+  field.map.repeat.setScalar(1 / 2.4);
+  field.color.setRGB(0.55, 0.98, 0.38);
+  return field;
+}
+
+/** Standing flood water: silty film, small ripples, and the mirrored trees and sky. */
+function puddle(): THREE.MeshStandardMaterial {
+  const film = new THREE.MeshStandardMaterial({ color: 0x4a4230, roughness: 0.05, envMapIntensity: 0.4, transparent: true });
+  const waves = shared('waves');
+  film.onBeforeCompile = (shader: Shader) => {
+    Object.assign(shader.uniforms, mirror, { wind, waves: { value: waves } });
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nuniform mat4 project; varying vec3 vSpot; varying vec4 vShot;')
+      .replace('#include <project_vertex>', '#include <project_vertex>\nvec4 spot = modelMatrix * vec4(transformed, 1.0); vSpot = spot.xyz; vShot = project * spot;');
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform sampler2D reflection, waves; uniform float wind, onRoad; varying vec3 vSpot; varying vec4 vShot;')
+      .replace(
+        '#include <opaque_fragment>',
+        `vec2 ripple = texture2D(waves, vSpot.xz / 7.0 + wind * 0.014).rg + texture2D(waves, vSpot.zx / 2.6 - wind * 0.02).rg - 1.0;
+         float facing = max(0.0, normalize(cameraPosition - vSpot).y);
+         float gloss = 0.08 + 0.92 * pow(1.0 - facing, 3.2);
+         vec3 seen = textureLod(reflection, clamp(vShot.xy / vShot.w + ripple * vec2(0.012, 0.03), 0.001, 0.999), 0.8).rgb;
+         outgoingLight = mix(outgoingLight * 0.8, seen * vec3(0.9, 0.9, 0.86), gloss * onRoad);
+         diffuseColor.a = mix(0.66, 1.0, gloss);
+         #include <opaque_fragment>`,
+      );
+  };
+  return film;
+}

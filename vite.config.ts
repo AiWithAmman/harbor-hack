@@ -2,5 +2,5 @@ import { defineConfig } from 'vite';
 
 export default defineConfig({
   base: './',
-  build: { outDir: 'docs', chunkSizeWarningLimit: 800 },
+  build: { outDir: 'docs', emptyOutDir: true, chunkSizeWarningLimit: 1200 },
 });
