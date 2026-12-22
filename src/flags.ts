@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { eve, wind } from './materials';
+import { breezeGLSL } from './nature';
 
 type Draw = (pen: CanvasRenderingContext2D, w: number, h: number) => void;
 
@@ -77,9 +78,10 @@ function cloth(draw: Draw, ratio: number): THREE.CanvasTexture {
 /** Ripples start at the pole and grow toward the free edge; the light follows every fold. */
 const ripple = `
   uniform float wind, phase, span;
+  ${breezeGLSL}
   vec3 billow(vec2 at) {
     float free = pow(at.x, 0.85);
-    float t = wind * 5.2 + phase, gust = 0.78 + 0.22 * sin(wind * 0.55 + phase);
+    float t = wind * 5.2 + phase, gust = 0.5 + 0.5 * breeze((modelMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xz, wind); // a flag hangs lower when the wind drops
     float run = at.x * span;
     float side = 0.21 * sin(run * 2.5 - t + at.y * 0.9) + 0.085 * sin(run * 5.1 - t * 1.63 - at.y * 2.1 + phase) + 0.03 * sin(run * 10.5 - t * 2.3 + at.y * 4.0);
     float lift = -0.17 * at.x * at.x * (1.35 - gust) * 2.2 + 0.05 * free * sin(run * 1.8 - t * 0.8);

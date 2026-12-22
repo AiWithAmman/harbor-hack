@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { breezeGLSL } from './nature';
 
 export const REGION = new THREE.Vector4(-560, -560, 1200, 890); // west, north edge (z), width, depth
 export const HAZE = new THREE.Color(0.62, 0.5, 0.44); // changes with the hour
@@ -152,7 +153,7 @@ export function material(name: string): THREE.Material {
   else if (name === 'clockface') made = new THREE.MeshStandardMaterial({ color: 0xf4efe2, roughness: 0.4 }),
     weather(made as THREE.MeshStandardMaterial, { lit: 0.6 });
   else if (name === 'redlamp') made = new THREE.MeshStandardMaterial({ color: 0x551008, emissive: 0xff2a12, emissiveIntensity: 1.6 });
-  else if (name === 'frond' || name === 'reed') made = foliage(null, name === 'reed' ? 0x8a8a3e : 0x55702f, name === 'reed' ? 0.12 : 0.05);
+  else if (name === 'frond' || name === 'reed') made = foliage(null, name === 'reed' ? 0x8a8a3e : 0x55702f, name === 'reed' ? 0.2 : 0.1);
   else {
     const look = looks[name] ?? {};
     const std = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: look.rough ?? 1, metalness: look.metal ?? 0, envMapIntensity: look.env ?? 1 });
@@ -225,14 +226,19 @@ export function foliage(map: THREE.Texture | null, color: number, sway: number):
     shader.uniforms.wind = wind;
     lampUniforms(shader);
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nuniform float wind; varying vec3 vSpot;')
+      .replace('#include <common>', `#include <common>\nuniform float wind; varying vec3 vSpot; ${breezeGLSL}`)
       .replace('#include <project_vertex>', `#include <project_vertex>\n${SPOT}`)
       .replace(
         '#include <begin_vertex>',
         `#include <begin_vertex>
          #ifdef USE_INSTANCING
          vec2 spot = instanceMatrix[3].xz; float lift = max(0.0, transformed.y);
-         transformed.xz += ${sway.toFixed(3)} * vec2(sin(wind * 1.3 + spot.x * 0.2 + transformed.y), cos(wind * 1.1 + spot.y * 0.2 + transformed.x)) * min(1.0, lift * 0.5);
+         // the crown leans with the gust, swings back at its own pace, and single leaves flutter faster
+         float blow = breeze(spot, wind), pace = 1.5 + 0.7 * fract(dot(spot, vec2(0.37, 0.61)));
+         float push = blow * blow * (1.0 + 0.55 * sin(wind * pace + dot(spot, vec2(0.8, 1.3)))) + 0.3 * blow * sin(wind * 6.5 + dot(transformed, vec3(2.3, 3.1, 1.9)));
+         vec2 local = vec2(dot(vec3(WIND.x, 0.0, WIND.y), instanceMatrix[0].xyz), dot(vec3(WIND.x, 0.0, WIND.y), instanceMatrix[2].xyz)) / dot(instanceMatrix[1].xyz, instanceMatrix[1].xyz);
+         float give = ${sway.toFixed(3)} * min(1.0, lift * ${sway > 0.15 ? '1.0' : '0.3'});
+         transformed.xz += local * push * give; transformed.y -= 0.25 * push * push * give;
          #endif`,
       );
     shader.fragmentShader = shader.fragmentShader

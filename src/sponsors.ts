@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { float } from './nature';
 import { eve } from './materials';
 
 interface Sponsor {
@@ -94,10 +95,10 @@ function barge(maps: THREE.Texture[]): { group: THREE.Group; step: (time: number
   const angle = THREE.MathUtils.degToRad(innerWidth < 800 ? 38 : 21.5);
   group.position.set(-330 + Math.cos(angle) * 178, 0, 290 - Math.sin(angle) * 178);
   group.rotation.y = angle - Math.PI / 2;
+  const rest = group.quaternion.clone();
   const step = (time: number, stop: number) => {
     group.visible = innerWidth >= 800 || stop < 1.5; // on a phone the later stops fly through this spot
-    group.position.y = Math.sin(time * 0.6) * 0.07;
-    group.rotation.z = Math.sin(time * 0.5) * 0.004;
+    float(group, rest, time, 0.45, 0.22);
     const turn = time / 7;
     const at = Math.floor(turn);
     face.uniforms.a.value = maps[at % maps.length];

@@ -13,10 +13,11 @@ import { Traffic } from './traffic';
 import { showSponsors } from './sponsors';
 import { isMoving, stepScroll, takeOver } from './scroll';
 import { HAZE, eve, foliage, material, texture, texturesReady, wind } from './materials';
+import { float } from './nature';
 import { Harbor } from './water';
 
 type Spot = [number, number, number, number, number, number, number, number]; // x, y, z, turn, scale, tint
-interface Chunk { mesh: THREE.InstancedMesh; near: THREE.BufferGeometry; light?: THREE.BufferGeometry; swap: number; x: number; z: number; far: number }
+interface Chunk { kind: string; mesh: THREE.InstancedMesh; near: THREE.BufferGeometry; light?: THREE.BufferGeometry; swap: number; x: number; z: number; far: number }
 
 // beyond this many metres the light version is drawn
 const SWAP: Record<string, number> = { sedan: 70, suv: 70, pickup: 70, oak: 95, bush: 70, shrub: 45, palm: 120, palm2: 120 };
@@ -35,12 +36,17 @@ function createSky(small: boolean): THREE.Mesh {
   const sky = new THREE.Mesh(
     new THREE.SphereGeometry(3800, 64, 40),
     new THREE.ShaderMaterial({
-      side: THREE.BackSide, depthWrite: false, uniforms: { map: { value: map }, haze: { value: HAZE }, night, sun: { value: SUN } },
+      side: THREE.BackSide, depthWrite: false, uniforms: { map: { value: map }, haze: { value: HAZE }, night, sun: { value: SUN }, wind },
       vertexShader: 'varying vec3 v; void main(){ v = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-      fragmentShader: `uniform sampler2D map; uniform vec3 haze, sun; uniform float night; varying vec3 v;
+      fragmentShader: `uniform sampler2D map; uniform vec3 haze, sun; uniform float night, wind; varying vec3 v;
         float dice(vec3 p){ return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5); }
         void main(){ vec3 d = normalize(v); vec2 uv = vec2(atan(d.z, d.x) / 6.2831853 + 0.5, 1.0 - acos(clamp(d.y, -1.0, 1.0)) / 3.14159265 / 0.53);
-          vec3 c = textureGrad(map, uv, vec2(0.0), vec2(0.0)).rgb; c = c * c * 4.0;
+          // clouds drift downwind: two copies move and take turns fading, so the glow around the sun stays where the sun is
+          vec2 ray = d.xz / max(0.12, d.y + 0.08), way = normalize(vec2(0.976, -0.218)); float reach = min(1.0, 1.0 / (0.3 + length(ray)));
+          vec2 flow = vec2(dot(way, vec2(-d.z, d.x) / max(0.05, length(d.xz))), dot(way, d.xz / max(0.05, length(d.xz))) * 1.4) * reach * 0.016;
+          float t1 = fract(wind / 75.0), t2 = fract(wind / 75.0 + 0.5);
+          vec3 c1 = textureGrad(map, uv - flow * (t1 - 0.5), vec2(0.0), vec2(0.0)).rgb, c2 = textureGrad(map, uv - flow * (t2 - 0.5), vec2(0.0), vec2(0.0)).rgb;
+          vec3 c = mix(c1, c2, smoothstep(0.3, 0.7, abs(t1 * 2.0 - 1.0))); c = c * c * 4.0;
           float up = max(0.0, d.y), west = max(0.0, dot(normalize(d.xz + 1e-5), normalize(sun.xz)));
           float cloud = smoothstep(0.42, 0.1, (c.b - c.r) / max(c.b, 0.01));
           // sunset grade: deeper blue overhead, gold toward the sun
@@ -139,7 +145,7 @@ function plant(kind: string, spots: Spot[], source: THREE.Object3D, light: THREE
       if (/oak|palm|bush|buoy|marker/.test(kind)) made.layers.enable(1);
       scene.add(made);
       const { center } = made.boundingSphere!;
-      chunks.push({ mesh: made, near: mesh.geometry, light: lights.get(labels.get(mesh)!), swap: light ? (SWAP[kind] ?? 1e9) + cell * 0.5 : 1e9, x: center.x, z: center.z, far: (REACH[kind] ?? 1400) + cell * 0.7 });
+      chunks.push({ kind, mesh: made, near: mesh.geometry, light: lights.get(labels.get(mesh)!), swap: light ? (SWAP[kind] ?? 1e9) + cell * 0.5 : 1e9, x: center.x, z: center.z, far: (REACH[kind] ?? 1400) + cell * 0.7 });
     }
   }
 }
@@ -208,7 +214,7 @@ export async function createWorld(canvas: HTMLCanvasElement, sections: HTMLEleme
   const bark = new THREE.MeshStandardMaterial({ color: 0x5d5347, roughness: 0.95 });
   bark.name = 'bark';
   for (const [name, tree] of Object.entries(trees)) {
-    const leaf = foliage(texture(`${name}_leaf`, true, false), { oak: 0xd9e8b4, bush: 0xf0f5c0, shrub: 0xd2e0b0 }[name]!, 0.05);
+    const leaf = foliage(texture(`${name}_leaf`, true, false), { oak: 0xd9e8b4, bush: 0xf0f5c0, shrub: 0xd2e0b0 }[name]!, 0.11);
     leaf.name = 'leaf';
     tree.traverse((node) => {
       if (node instanceof THREE.Mesh) node.material = (node.material as THREE.Material).name.startsWith('leaf') ? leaf : bark;
@@ -220,7 +226,7 @@ export async function createWorld(canvas: HTMLCanvasElement, sections: HTMLEleme
     const source = trees[kind] ?? props.getObjectByName(kind) ?? scan.getObjectByName(kind);
     if (!source) continue;
     source.position.set(0, 0, 0);
-    plant(kind, spots, source, far[kind] ?? props.getObjectByName(`${kind}_lite`) ?? (SWAP[kind] ? propsFar.getObjectByName(kind) : undefined), kind === 'reed' ? 45 : kind === 'shrub' ? 60 : 90, chunks, scene);
+    plant(kind, spots, source, far[kind] ?? props.getObjectByName(`${kind}_lite`) ?? (SWAP[kind] ? propsFar.getObjectByName(kind) : undefined), kind === 'reed' ? 50 : kind === 'shrub' ? 85 : 100, chunks, scene);
   }
 
   scene.add(await raiseFlags(), cityLights());
@@ -249,7 +255,13 @@ export async function createWorld(canvas: HTMLCanvasElement, sections: HTMLEleme
   const leaf = part('leaf');
   const leafAxis = new THREE.Vector3(stops[0].axis![1], 0, -stops[0].axis![0]).normalize();
   const boats = [0, 1, 2, 3, 4, 5, 6].map((i) => part(`boat${i}`));
-  const rest = new Map([ship, ...boats].map((node) => [node, node.rotation.clone()]));
+  const tugWay = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI + 0.139);
+  const buoy = new THREE.Object3D();
+  const turned = new THREE.Quaternion();
+  const buoys = chunks.filter((chunk) => chunk.kind === 'buoy' || chunk.kind === 'marker').map(({ mesh }) => ({
+    mesh, home: Array.from({ length: mesh.count }, (_, n) => { const at = new THREE.Matrix4(); mesh.getMatrixAt(n, at); return at; }),
+  }));
+  const rest = new Map([ship, tug, ...boats].map((node) => [node, node.quaternion.clone()]));
 
   const camera = new THREE.PerspectiveCamera(42, 1, 0.8, 5000);
   const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: small ? 4 : 0 }));
@@ -301,6 +313,7 @@ export async function createWorld(canvas: HTMLCanvasElement, sections: HTMLEleme
     bloom.threshold = 1;
   };
   let hour = stops[0].night;
+  let frame_ = 0;
 
   let tops = [0];
   let scroll = 0;
@@ -351,13 +364,21 @@ export async function createWorld(canvas: HTMLCanvasElement, sections: HTMLEleme
     raised = raised < 0 ? want : raised + THREE.MathUtils.clamp(want - raised, -0.25 * gap, 0.25 * gap);
     leaf.quaternion.setFromAxisAngle(leafAxis, raised * 1.05);
     const lap = (time * 2.6) % 900;
-    tug.position.set(430 - lap, Math.sin(time * 1.1) * 0.08, 262 + lap * 0.14);
-    tug.rotation.set(0, Math.PI + 0.139, Math.sin(time * 0.9) * 0.012);
-    ship.position.y = Math.sin(time * 0.5) * 0.06;
-    ship.rotation.x = rest.get(ship)!.x + Math.sin(time * 0.4) * 0.002;
-    boats.forEach((boat, n) => {
-      boat.position.y = Math.sin(time * 1.3 + n * 1.9) * 0.07;
-      boat.rotation.x = rest.get(boat)!.x + Math.sin(time * 0.9 + n) * 0.03;
+    tug.position.set(430 - lap, 0, 262 + lap * 0.14);
+    float(tug, tugWay, time, 0.6, 0.8);
+    water.material.uniforms.tug.value.set(tug.position.x, tug.position.z, -0.9903, 0.1386);
+    float(ship, rest.get(ship)!, time, 0.18, 0.03);
+    for (const boat of boats) float(boat, rest.get(boat)!, time, 0.65, 1.1); // the basin is sheltered
+    buoys.forEach(({ mesh, home }) => {
+      home.forEach((spot, n) => {
+        spot.decompose(buoy.position, turned, buoy.scale);
+        const y = buoy.position.y;
+        float(buoy, turned, time, 1, 2.6);
+        buoy.position.y += y;
+        buoy.updateMatrix();
+        mesh.setMatrixAt(n, buoy.matrix);
+      });
+      mesh.instanceMatrix.needsUpdate = true;
     });
     for (const chunk of chunks) {
       const away = Math.hypot(chunk.x - eye.x, eye.y * 0.7, chunk.z - eye.z);
@@ -367,7 +388,8 @@ export async function createWorld(canvas: HTMLCanvasElement, sections: HTMLEleme
     }
     sponsor(time, i + k);
     water.material.uniforms.time.value = time;
-    if (!renderer.shadowMap.needsUpdate) {
+    frame_ = (frame_ + 1) % 2;
+    if (!renderer.shadowMap.needsUpdate && (preview || frame_ === 0)) { // every other frame is enough for a rippled mirror
       const nearRoad = highwater.visible && Math.hypot(eye.x - FLOOD.x, eye.z - FLOOD.z) < 95 && eye.y < 30;
       const kept = chunks.filter((chunk) => chunk.mesh.visible && Math.hypot(chunk.x - eye.x, chunk.z - eye.z) > 330);
       for (const chunk of kept) chunk.mesh.visible = false; // far trees are too small to see in the water
