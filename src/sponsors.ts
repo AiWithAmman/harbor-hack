@@ -3,11 +3,11 @@ import { eve } from './materials';
 
 interface Sponsor {
   name: string;
-  tier: 100 | 250 | 500; // 100: banners on the walkway lamps, 250 and up: also the screen next to the ship
+  screen: boolean; // true: on the screen next to the ship, false: only on the walkway lamps
   logo?: string; // file in public/logos, light artwork on a transparent background
 }
 
-/** Add a sponsor here and it shows up everywhere its tier allows. */
+/** Add a sponsor here and it shows up in the 3D scene. */
 export const sponsors: Sponsor[] = [];
 
 /** Always on the screen, alone or after the sponsors. */
@@ -15,8 +15,8 @@ const INVITE = ['Willing to sponsor?', 'We have always got', 'a space for you.']
 
 type Card = { name: string; image?: HTMLImageElement };
 
-async function cards(tier: number): Promise<Card[]> {
-  const chosen = sponsors.filter((sponsor) => sponsor.tier >= tier);
+async function cards(screenOnly: boolean): Promise<Card[]> {
+  const chosen = sponsors.filter((sponsor) => sponsor.screen || !screenOnly);
   return Promise.all(chosen.map(async ({ name, logo }) => {
     if (!logo) return { name };
     const image = new Image();
@@ -154,7 +154,7 @@ function banners(list: Card[], posts: number[][]): THREE.Group {
 
 export async function showSponsors(scene: THREE.Scene, posts: number[][]): Promise<(time: number, stop: number) => void> {
   await document.fonts.load('750 60px "Archivo Variable"').catch(() => undefined);
-  const [all, main] = await Promise.all([cards(100), cards(250)]);
+  const [all, main] = await Promise.all([cards(false), cards(true)]);
   const screen = () => {
     const pen = sheet(1344, 512);
     pen.fillStyle = '#071522';
