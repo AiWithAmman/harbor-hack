@@ -12,7 +12,7 @@ export const stops: Stop[] = [
   {
     id: 'top',
     eye: [-330, 58, 290], look: [40, 8, -70], hop: 16, axis: [-0.437, -0.8995],
-    html: `<h1>Harbor Hack</h1><p class="lead">Five hours to build software that helps our campus and our island.</p><p class="when">Saturday, April 3, 2027 (tentative)<br>Texas A&amp;M University at Galveston</p><a class="btn" href="#join">Sign up</a>`,
+    html: `<h1>Harbor Hack</h1><p class="lead">Five hours to build software that helps our campus and our island.</p><p class="when">Friday, April 2, 2027, 7 PM (tentative)<br>Texas A&amp;M University at Galveston</p><a class="btn" href="#join">Sign up</a>`,
   },
   {
     id: 'about',
@@ -27,12 +27,12 @@ export const stops: Stop[] = [
   {
     id: 'problems',
     eye: [-196, 13, 176], look: [-62, 14, 118], hop: 24,
-    html: `<h2>The problems stay secret until 10:00</h2><p>You will see them at check-in on the day, all at the same time. Each one is about real life on our campus and our island.</p>`,
+    html: `<h2>The problems stay secret until 7 PM</h2><p>You will see them at check-in, all at the same time. Each one is about real life on our campus and our island.</p>`,
   },
   {
     id: 'schedule',
     eye: [44, 8.5, -150], look: [-16, 13.5, -208], hop: 22,
-    html: `<h2>One Saturday, 10 to 3</h2><table><tr><td>10:00</td><td>Check in, see the problems and rules</td></tr><tr><td>10:20</td><td>Finalize teams</td></tr><tr><td>10:30</td><td>Start building, lunch break at 12</td></tr><tr><td>1:30</td><td>Submit on Devpost</td></tr><tr><td>1:45</td><td>Demos: 3 minutes, then 1 minute of questions</td></tr><tr><td>2:40</td><td>Judging and awards, done by 3:00</td></tr></table>`,
+    html: `<h2>One Friday night, 7 to midnight</h2><table><tr><td>7:00</td><td>Check in, see the problems and rules</td></tr><tr><td>7:20</td><td>Finalize teams</td></tr><tr><td>7:30</td><td>Start building</td></tr><tr><td>10:30</td><td>Submit on Devpost</td></tr><tr><td>10:45</td><td>Demos: 3 minutes, then 1 minute of questions</td></tr><tr><td>11:40</td><td>Judging and awards, done by midnight</td></tr></table>`,
   },
   {
     id: 'judging',
@@ -48,7 +48,7 @@ export const stops: Stop[] = [
   {
     id: 'faq',
     eye: [150, 9, 126], look: [128, 5, 34], hop: 30,
-    html: `<h2>Good to know</h2><details><summary>Who can join?</summary><p>Anyone. You do not have to be a TAMUG student.</p></details><details><summary>Do I need to know how to code?</summary><p>No. A Figma prototype or a data project counts.</p></details><details><summary>Do I need a team?</summary><p>No. We will match you with one before the event.</p></details><details><summary>What should I bring?</summary><p>Your laptop and a charger.</p></details><details><summary>Where do I park?</summary><p>There are two free lots, by the Academic Complex and by the student center. <a href="#parking">See them on the campus</a>.</p></details><details><summary>Will there be food?</summary><p>Yes, snacks are available throughout the hackathon.</p></details><details><summary>How do I submit my project?</summary><p>Post it on Devpost by 1:30. It is free.</p></details><details><summary>What are the rules?</summary><p>Build it during the event, say which AI tools you used and label any sample data.</p></details><details><summary>Will there be workshops?</summary><p>Yes, the week before: AI tools, Python, Figma and pitching.</p></details><h3>Sponsors</h3><p>$100 for your logo on the event slides, $250 adds a judge seat, $500 adds a named prize and a short talk.</p>`,
+    html: `<h2>Good to know</h2><details><summary>Who can join?</summary><p>Anyone. You do not have to be a TAMUG student.</p></details><details><summary>Do I need to know how to code?</summary><p>No. A Figma prototype or a data project counts.</p></details><details><summary>Do I need a team?</summary><p>No. We will match you with one before the event.</p></details><details><summary>What should I bring?</summary><p>Your laptop and a charger.</p></details><details><summary>Where do I park?</summary><p>There are two free lots, by the Academic Complex and by the student center. <a href="#parking">See them on the campus</a>.</p></details><details><summary>Will there be food?</summary><p>Yes, snacks are available throughout the hackathon.</p></details><details><summary>How do I submit my project?</summary><p>Post it on Devpost by 10:30 PM. It is free.</p></details><details><summary>What are the rules?</summary><p>Build it during the event, say which AI tools you used and label any sample data.</p></details><details><summary>Will there be workshops?</summary><p>Yes, the week before: AI tools, Python, Figma and pitching.</p></details><h3>Sponsors</h3><p>$100 for your logo on the event slides, $250 adds a judge seat, $500 adds a named prize and a short talk.</p>`,
   },
   {
     id: 'join',
