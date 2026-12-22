@@ -1,7 +1,7 @@
 import '@fontsource-variable/archivo/wdth.css';
 import 'lenis/dist/lenis.css';
 import './style.css';
-import { stops } from './content';
+import { footer, stops } from './content';
 import { createWorld } from './world';
 import { startScroll } from './scroll';
 
@@ -12,6 +12,10 @@ for (const stop of stops) {
   section.innerHTML = `<div class="panel">${stop.html}</div>`;
   main.append(section);
 }
+
+const foot = document.createElement('footer');
+foot.innerHTML = footer;
+main.lastElementChild!.append(foot);
 
 startScroll([...main.querySelectorAll<HTMLElement>('.panel')]);
 

@@ -54,6 +54,10 @@ export const stops: Stop[] = [
   {
     id: 'join',
     eye: [330, 150, 330], look: [-40, 0, -130], night: 1,
-    html: `<h2>Come build with us</h2><p>Registration opens in February 2027.</p><a class="btn" href="#top">Back to the start</a><p class="credit">Student-organized event at Texas A&amp;M University at Galveston. Map data © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>. Sky, textures and scanned models from <a href="https://polyhaven.com">Poly Haven</a>.</p>`,
+    html: `<h2>Come build with us</h2><p>Registration opens in February 2027.</p><a class="btn" href="#top">Back to the start</a>`,
   },
 ];
+
+export const footer = `<p><b>Harbor Hack</b><br>Student-organized event at Texas A&amp;M University at Galveston</p>
+<nav aria-label="Footer"><a href="#top">Home</a><a href="#problems">Problems</a><a href="#schedule">Schedule</a><a href="#parking">Parking</a><a href="#faq">FAQ</a></nav>
+<p class="credit">Map data © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a><br>Sky, textures and scanned models from <a href="https://polyhaven.com">Poly Haven</a></p>`;
