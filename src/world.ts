@@ -8,6 +8,7 @@ import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { N8AOPass } from 'n8ao';
 import { stops } from './content';
+import { isMoving, stepScroll, takeOver } from './scroll';
 import { HAZE, foliage, material, texture, texturesReady, wind } from './materials';
 import { Harbor } from './water';
 
@@ -185,14 +186,14 @@ export async function createWorld(canvas: HTMLCanvasElement, sections: HTMLEleme
   const camera = new THREE.PerspectiveCamera(42, 1, 0.8, 5000);
   const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: small ? 4 : 0 }));
   const shade = new N8AOPass(scene, camera, 4, 4);
-  Object.assign(shade.configuration, { aoRadius: 3.2, distanceFalloff: 1, intensity: 1.9, halfRes: false, depthAwareUpsampling: true, gammaCorrection: false, color: new THREE.Color(0.03, 0.04, 0.06) });
+  Object.assign(shade.configuration, { aoRadius: 3.2, distanceFalloff: 1, intensity: 1.9, halfRes: true, depthAwareUpsampling: true, gammaCorrection: false, color: new THREE.Color(0.03, 0.04, 0.06) });
   shade.beautyRenderTarget.samples = 4;
   shade.setQualityMode(small ? 'Performance' : 'Medium');
   composer.addPass(small ? new RenderPass(scene, camera) : shade);
   composer.addPass(new UnrealBloomPass(new THREE.Vector2(256, 256), 0.16, 0.6, 1.0));
   composer.addPass(new OutputPass());
 
-  let sharpness = Number(query.get('dpr')) || Math.min(devicePixelRatio, small ? 1.5 : 1.75);
+  let sharpness = Number(query.get('dpr')) || Math.min(devicePixelRatio, 1.5);
   const resize = () => {
     renderer.setPixelRatio(sharpness);
     composer.setPixelRatio(sharpness);
@@ -211,12 +212,18 @@ export async function createWorld(canvas: HTMLCanvasElement, sections: HTMLEleme
   const lookGoal = new THREE.Vector3();
   const next = new THREE.Vector3();
 
+  let tops = [0];
+  let scroll = 0;
+  const measure = () => (tops = sections.map((section) => section.offsetTop));
+  addEventListener('resize', measure);
+  measure();
+
   const draw = (time: number, ease: number, pose?: { eye: number[]; look: number[]; shift: number }) => {
     let i = 0;
-    while (i < sections.length - 2 && scrollY >= sections[i + 1].offsetTop) i++;
-    const span = sections[i + 1].offsetTop - sections[i].offsetTop;
-    const part_ = THREE.MathUtils.clamp((scrollY - sections[i].offsetTop) / span, 0, 1);
-    const k = THREE.MathUtils.smootherstep(part_, 0.08, 0.92);
+    while (i < tops.length - 2 && scroll >= tops[i + 1]) i++;
+    const span = tops[i + 1] - tops[i];
+    const part_ = THREE.MathUtils.clamp((scroll - tops[i]) / span, 0, 1);
+    const k = THREE.MathUtils.smoothstep(part_, 0.06, 0.94);
     eyeGoal.fromArray(stops[i].eye).lerp(next.fromArray(stops[i + 1].eye), k);
     eyeGoal.y += Math.sin(k * Math.PI) * (stops[i].hop ?? 0); // rise over roofs between stops
     lookGoal.fromArray(stops[i].look).lerp(next.fromArray(stops[i + 1].look), k);
@@ -228,7 +235,7 @@ export async function createWorld(canvas: HTMLCanvasElement, sections: HTMLEleme
     camera.lookAt(look);
     // keep the subject clear of the text panel
     const wide = innerWidth > 800;
-    const shift = pose ? pose.shift * innerWidth : wide ? innerWidth * 0.17 * Math.min(1, i + k) : 0;
+    const shift = pose ? pose.shift * innerWidth : wide ? innerWidth * 0.15 * Math.min(1, i + k) : 0;
     camera.setViewOffset(innerWidth, innerHeight, -shift, wide ? 0 : innerHeight * 0.14, innerWidth, innerHeight);
     camera.updateMatrixWorld();
 
@@ -262,27 +269,41 @@ export async function createWorld(canvas: HTMLCanvasElement, sections: HTMLEleme
   renderer.shadowMap.needsUpdate = true;
   draw(12, 1); // draws the shadows once and uploads every texture before the page is shown
   if (preview) {
-    Object.assign(window, { shot: draw, stops, renderer, shade });
+    Object.assign(window, { shot: (...all: Parameters<typeof draw>) => { measure(); scroll = scrollY; draw(...all); }, stops, renderer, shade });
     return;
   }
+  // visit every stop now, so nothing has to load in the middle of a scroll
+  for (const stop of stops) draw(12, 1, { ...stop, shift: 0 });
 
-  // drop resolution on slower machines, then shading, so scrolling stays smooth
+  // settle on a resolution this machine can keep smooth, while the loading text still shows
+  const frame = () => new Promise<number>(requestAnimationFrame);
+  scroll = scrollY;
+  const until = performance.now() + 2000; // never hold the loading screen for long
+  for (let round = 0; round < 5 && !still && performance.now() < until; round++) {
+    for (let n = 0; n < 3 && performance.now() < until; n++) draw((await frame()) / 1000, 1);
+    const from = await frame();
+    let now = from;
+    let count = 0;
+    while (count < 14 && (count < 1 || performance.now() < until)) { draw(now / 1000, 1); now = await frame(); count++; }
+    const pace = (now - from) / count;
+    if (pace < 19 || sharpness <= 0.75) break;
+    sharpness = Math.max(0.75, sharpness * THREE.MathUtils.clamp(Math.sqrt(17 / pace), 0.5, 0.92));
+    resize();
+  }
+
   let slow = 0;
-  let last = 0;
-  let frames = 0;
+  let last = performance.now();
+  takeOver();
   renderer.setAnimationLoop((ms) => {
-    const gap = ms - last;
+    const gap = Math.min(100, Math.max(1, ms - last));
     last = ms;
-    if (++frames > 30 && gap < 250) {
-      slow = THREE.MathUtils.clamp(slow + (gap > 26 ? 1 : -0.6), 0, 45);
-      if (slow >= 45) {
-        slow = 0;
-        if (sharpness > 0.85) {
-          sharpness = Math.max(0.8, sharpness * 0.82);
-          resize();
-        } else shade.configuration.halfRes = true;
-      }
+    scroll = stepScroll(ms);
+    slow = THREE.MathUtils.clamp(slow + (gap > 24 ? 1 : -0.5), 0, 60);
+    if (slow >= 60 && sharpness > 0.75 && !isMoving()) { // never resize during a scroll
+      slow = 0;
+      sharpness = Math.max(0.75, sharpness * 0.85);
+      resize();
     }
-    draw(still ? 12 : ms / 1000, still ? 1 : 1 - Math.exp(-gap / 220));
+    draw(still ? 12 : ms / 1000, still ? 1 : 1 - Math.exp(-gap / 90));
   });
 }

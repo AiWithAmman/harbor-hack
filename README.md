@@ -10,6 +10,7 @@ GitHub Pages serves the `docs` folder.
 
 - Text and camera stops: `src/content.ts`
 - Lighting, shadows, tour and motion: `src/world.ts`
+- Smooth scrolling: `src/scroll.ts`
 - Surfaces: `src/materials.ts`, water: `src/water.ts`
 - Campus layout: `blender/plan.py`, models: `blender/campus.py` (writes `public/world`)
 

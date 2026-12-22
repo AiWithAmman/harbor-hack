@@ -1,9 +1,9 @@
-import '@fontsource/young-serif/latin-400';
-import '@fontsource/figtree/latin-400';
-import '@fontsource/figtree/latin-700';
+import '@fontsource-variable/archivo/wdth.css';
+import 'lenis/dist/lenis.css';
 import './style.css';
 import { stops } from './content';
 import { createWorld } from './world';
+import { startScroll } from './scroll';
 
 const main = document.querySelector('main')!;
 for (const stop of stops) {
@@ -13,12 +13,16 @@ for (const stop of stops) {
   main.append(section);
 }
 
+startScroll([...main.querySelectorAll<HTMLElement>('.panel')]);
+
+let failed = false;
 const loading = document.querySelector<HTMLElement>('#loading')!;
 createWorld(document.querySelector<HTMLCanvasElement>('#c')!, [...main.querySelectorAll('section')], (share) => {
-  loading.textContent = `Loading the harbor ${Math.round(share * 100)}%`;
+  if (!failed) loading.textContent = `Loading the harbor ${Math.round(share * 100)}%`;
 })
   .then(() => loading.remove())
   .catch((error) => {
+    failed = true;
     console.error(error);
     loading.textContent = 'The 3D harbor could not load. All the event details are still here.';
   });
