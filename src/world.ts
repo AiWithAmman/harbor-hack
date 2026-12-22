@@ -19,7 +19,7 @@ interface Chunk { mesh: THREE.InstancedMesh; near: THREE.BufferGeometry; light?:
 const SWAP: Record<string, number> = { sedan: 70, suv: 70, pickup: 70, oak: 95, bush: 70, shrub: 45, palm: 120, palm2: 120 };
 
 const SUN = new THREE.Vector3(0.4173, 0.7417, 0.525); // matches the sun in the HDRI
-const FLOOD = new THREE.Vector3(-208, 1.835, -234); // standing water on Seawolf Parkway
+const FLOOD = new THREE.Vector3(-208, 1.835, -234); // spare road scenery
 const FOG = 0.00036;
 const REACH: Record<string, number> = { reed: 170, shrub: 330, bottle: 120, crate: 120, tyre: 120, jerrycan: 120, bench: 260, picnic: 260, rock_a: 330, rock_b: 330 };
 
@@ -177,6 +177,7 @@ export async function createWorld(canvas: HTMLCanvasElement, sections: HTMLEleme
   const part = (name: string) => campus.getObjectByName(name)!;
   const flood = part('highwater_puddle');
   const highwater = part('highwater');
+  highwater.visible = false; // spare scenery, not used in the tour
   const guide = part('guide');
   const parking = stops.findIndex((stop) => stop.id === 'parking');
   const ship = part('ship');
@@ -244,14 +245,13 @@ export async function createWorld(canvas: HTMLCanvasElement, sections: HTMLEleme
     camera.updateMatrixWorld();
 
     wind.value = time;
-    // the parking guide shows only around its own stop, and the flood leaves that road clear
+    // the parking guide shows only around its own stop
     const glow = THREE.MathUtils.smoothstep(1 - Math.abs(i + k - parking), 0.35, 0.85);
     guide.visible = glow > 0.01;
     guide.children.forEach((mesh) => {
       const paint = (mesh as THREE.Mesh).material as THREE.MeshBasicMaterial;
       paint.opacity = glow * (paint.name === 'guidefill' ? 0.3 : 1);
     });
-    highwater.visible = i + k < parking - 1.5;
     const cycle = THREE.MathUtils.smoothstep(Math.sin((time / 70) * Math.PI * 2), 0.55, 0.95);
     leaf.quaternion.setFromAxisAngle(leafAxis, cycle * 1.05);
     const lap = (time * 2.6) % 900;
@@ -271,7 +271,7 @@ export async function createWorld(canvas: HTMLCanvasElement, sections: HTMLEleme
     }
     water.material.uniforms.time.value = time;
     if (!renderer.shadowMap.needsUpdate) {
-      const nearRoad = Math.hypot(eye.x - FLOOD.x, eye.z - FLOOD.z) < 95 && eye.y < 30;
+      const nearRoad = highwater.visible && Math.hypot(eye.x - FLOOD.x, eye.z - FLOOD.z) < 95 && eye.y < 30;
       water.reflect(renderer, scene, camera, nearRoad ? FLOOD.y : 0, flood);
     } // shadows must first be drawn from the main camera
     composer.render();

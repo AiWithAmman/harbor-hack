@@ -8,9 +8,6 @@ export interface Stop {
   axis?: [number, number]; // direction of the bridge deck, east and north
 }
 
-const problem = (title: string, text: string, place: string) =>
-  `<h2>${title}</h2><p>${text}</p><p class="place">${place}</p>`;
-
 export const stops: Stop[] = [
   {
     id: 'top',
@@ -19,38 +16,23 @@ export const stops: Stop[] = [
   },
   {
     id: 'about',
-    eye: [104, 27, -58], look: [-92, 9, -236], hop: 26,
-    html: `<h2>Open to everyone</h2><p>Write an app, dig into data or design a prototype in Figma. AI tools are allowed.</p><p>Teams of 3 or 4. Free to join. Software only.</p>`,
+    eye: [104, 27, -58], look: [-92, 9, -236], hop: 46,
+    html: `<h2>Open to everyone</h2><p>Teams of 3 or 4. Free to join. Software only.</p>`,
+  },
+  {
+    id: 'build',
+    eye: [-352, 15, 322], look: [-505, 6, 352], hop: 16,
+    html: `<h2>Build it your way</h2><p>Write an app, dig into data or design a prototype in Figma.</p><p>You have three hours. AI tools are allowed.</p>`,
   },
   {
     id: 'problems',
-    eye: [-229, 4.4, -196], look: [-204, 1.5, -244], hop: 30,
-    html: problem('Which roads are flooded?', 'Help people report high water and find a safe route to campus.', 'Problem 1: Seawolf Parkway'),
-  },
-  {
-    id: 'hurricane',
-    eye: [262, 21, -368], look: [150, 7, -462], hop: 40,
-    html: problem('A storm is coming. Now what?', 'Show new students what to do before a hurricane.', 'Problem 2: the residence halls'),
-  },
-  {
-    id: 'debris',
-    eye: [-190, 3.3, 82], look: [-262, 1.7, 62], hop: 24,
-    html: problem('Clean up the shoreline', 'Help people report trash and sign up to remove it.', 'Problem 3: the campus wetlands'),
-  },
-  {
-    id: 'ferry',
-    eye: [-352, 15, 322], look: [-505, 6, 352], hop: 16,
-    html: problem('When should I leave the island?', 'Help people beat the bridge and ferry traffic.', 'Problem 4: the Pelican Island bridge'),
-  },
-  {
-    id: 'dock',
     eye: [-196, 13, 176], look: [-62, 14, 118], hop: 24,
-    html: problem('Spot a hazard, tell someone', 'Make it easy to report dock and lab dangers to staff.', 'Problem 5: the Texas Clipper Pier'),
+    html: `<h2>The problems stay secret until 10:00</h2><p>You will see them at check-in on the day, all at the same time. Each one is about real life on our campus and our island.</p>`,
   },
   {
     id: 'schedule',
     eye: [44, 8.5, -150], look: [-16, 13.5, -208], hop: 22,
-    html: `<h2>One Saturday, 10 to 3</h2><table><tr><td>10:00</td><td>Check in, hear the theme and rules</td></tr><tr><td>10:20</td><td>Finalize teams</td></tr><tr><td>10:30</td><td>Start building, lunch break at 12</td></tr><tr><td>1:30</td><td>Submit on Devpost</td></tr><tr><td>1:45</td><td>Demos: 3 minutes, then 1 minute of questions</td></tr><tr><td>2:40</td><td>Judging and awards, done by 3:00</td></tr></table>`,
+    html: `<h2>One Saturday, 10 to 3</h2><table><tr><td>10:00</td><td>Check in, see the problems and rules</td></tr><tr><td>10:20</td><td>Finalize teams</td></tr><tr><td>10:30</td><td>Start building, lunch break at 12</td></tr><tr><td>1:30</td><td>Submit on Devpost</td></tr><tr><td>1:45</td><td>Demos: 3 minutes, then 1 minute of questions</td></tr><tr><td>2:40</td><td>Judging and awards, done by 3:00</td></tr></table>`,
   },
   {
     id: 'judging',

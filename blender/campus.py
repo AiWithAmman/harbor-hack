@@ -53,7 +53,7 @@ for o in (-.12, .12): dashes(M.parkway, o, 30, .01, .11, 'yellow')
 for o in (-5.3, 5.3): dashes(M.parkway, o, 30, .01, .12)
 for ln in (M.clipper, M.pier_road, M.loop): dashes(ln, 0, 3, 5, .11, 'yellow')
 
-ft = M.parkway.project(Point(P(400, 25)))  # where the parkway floods
+ft = M.parkway.project(Point(P(400, 25)))
 # parking stalls and cars
 CAR = [(.75, .76, .77), (.75, .76, .77), (.9, .9, .9), (.9, .9, .9), (.03, .03, .035), (.03, .03, .035), (.18, .19, .2), (.28, .29, .31), (.3, .02, .02), (.03, .08, .22), (.09, .13, .1), (.4, .34, .25)]
 for li, poly in enumerate(M.lots):
@@ -85,7 +85,7 @@ for ln, off, d, n in ((M.parkway, -2.6, 0, 9), (M.parkway, 2.6, math.pi, 9), (M.
         a, b = ln.interpolate(t), ln.interpolate(t + 1); h = math.atan2(b.y - a.y, b.x - a.x)
         put(random.choice(['sedan', 'suv', 'pickup']), a.x - math.sin(h) * off, a.y + math.cos(h) * off, G + .08, h + d, 1, random.choice(CAR))
 
-# high water across Seawolf Parkway for the first problem stop
+# spare road scenery
 wet = []
 for i in range(26):
     q = M.parkway.interpolate(ft + random.uniform(-22, 22)); wet.append(Point(q.x + random.uniform(-8, 8), q.y + random.uniform(-6, 6)).buffer(random.uniform(3, 7.5), 10))

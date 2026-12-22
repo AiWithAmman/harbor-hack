@@ -104,7 +104,7 @@ for _ in range(200000):
 for ln in (LineString(M.L(P, '470,319 530,325 590,330 625,334')), LineString(M.L(P, '318,163 332,170 346,178')), LineString(M.L(P, '262,315 240,290'))):
     for t in np.arange(0, ln.length, .8):
         p = ln.interpolate(t); o_ = random.gauss(-1, 1.7); put(random.choice(('rock_a', 'rock_b')), p.x + random.uniform(-1, 1), p.y + o_, .1 + random.uniform(-.3, .5), s=random.uniform(1.6, 4.2))
-# trash along the tide line for the marine debris stop
+# things washed up along the tide line
 tide = LineString(M.L(P, '280,320 300,321 340,333 362,344 385,326 410,316 440,313'))
 for _ in range(130):
     p = tide.interpolate(random.random() * tide.length); x, y = p.x + random.uniform(-1, 3), p.y + random.uniform(-1, 8)
