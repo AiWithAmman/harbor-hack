@@ -67,7 +67,7 @@ function addBar(): void {
 function fade(): void {
   const boxes = panels.map((panel) => panel.getBoundingClientRect());
   boxes.forEach((box, i) => {
-    const seen = clamp((box.bottom - 60) / 170) * clamp((innerHeight - box.top) / 190);
+    const seen = clamp((box.bottom - 60) / 170) * clamp((innerHeight - box.top) / Math.min(190, box.height));
     const value = seen.toFixed(2);
     if (panels[i].style.opacity !== value) panels[i].style.opacity = value;
   });

@@ -159,6 +159,8 @@ export async function createWorld(canvas: HTMLCanvasElement, sections: HTMLEleme
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const preview = query.has('preview');
   const small = Math.min(innerWidth, innerHeight) < 700 || matchMedia('(pointer: coarse)').matches;
+  // the canvas is as tall as the screen with the phone's address bar hidden, so it never jumps when that bar slides away
+  const high = () => canvas.clientHeight || innerHeight;
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, stencil: false, powerPreference: 'high-performance' });
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 0.86;
@@ -242,7 +244,7 @@ export async function createWorld(canvas: HTMLCanvasElement, sections: HTMLEleme
   const traffic = new Traffic(places.route as unknown as number[][], places.gates[0], props, cars);
   scene.add(traffic.group);
   let raised = -1; // how far the drawbridge is open
-  let clock = 0;
+  let ticks = 0;
   const signal = material('redlamp') as THREE.MeshStandardMaterial;
 
   const sponsor = await showSponsors(scene, places.post ?? []);
@@ -281,13 +283,18 @@ export async function createWorld(canvas: HTMLCanvasElement, sections: HTMLEleme
   composer.addPass(bloom);
   composer.addPass(new OutputPass());
 
-  let sharpness = Number(query.get('dpr')) || Math.min(devicePixelRatio, 1.5);
+  let sharpness = Number(query.get('dpr')) || Math.min(devicePixelRatio, small ? 1.75 : 1.5);
+  const softest = small ? 1 : 0.75; // phones show every blurred pixel, so they stay sharper
+  let was = '';
   const resize = () => {
+    const now = `${innerWidth} ${high()} ${sharpness}`;
+    if (now === was) return;
+    was = now;
     renderer.setPixelRatio(sharpness);
     composer.setPixelRatio(sharpness);
-    renderer.setSize(innerWidth, innerHeight, false);
-    composer.setSize(innerWidth, innerHeight);
-    camera.aspect = innerWidth / innerHeight;
+    renderer.setSize(innerWidth, high(), false);
+    composer.setSize(innerWidth, high());
+    camera.aspect = innerWidth / high();
     camera.fov = camera.aspect < 0.8 ? 64 : 42;
     camera.updateProjectionMatrix();
   };
@@ -324,7 +331,24 @@ export async function createWorld(canvas: HTMLCanvasElement, sections: HTMLEleme
 
   let tops = [0];
   let scroll = 0;
-  const measure = () => (tops = sections.map((section) => section.offsetTop));
+  // on a phone the subject goes in the middle of the space between the menu and the words, however tall the words are
+  const lifts = stops.map(() => 0);
+  const clock = stops.findIndex((stop) => stop.id === 'schedule');
+  const measure = () => {
+    tops = sections.map((section) => section.offsetTop);
+    if (innerWidth > 800) return;
+    sections.forEach((section, i) => {
+      const words = section.offsetHeight - (section.querySelector<HTMLElement>('.panel')!.offsetTop - (section.querySelector<HTMLElement>('.panel')!.offsetParent === section ? 0 : section.offsetTop));
+      const free = innerHeight - words - (i === clock ? 150 : 112); // the tower also stays clear of the shade above the words
+      const middle = (high() / 2 - (100 + free / 2)) / high();
+      lifts[i] = i === parking ? 0.1 : THREE.MathUtils.clamp(middle, 0.14, 0.27);
+      if (i !== clock) return;
+      // stand just far enough from the clock tower to fit its six blocks in that space
+      lifts[i] = middle;
+      const away = 2.6 + (high() * 12.4) / (Math.max(200, free) * 2 * Math.tan(THREE.MathUtils.degToRad(innerWidth / high() < 0.8 ? 32 : 21)));
+      stops[i].narrow = { eye: [-12.5 + 0.912 * away, 13.4, -206.2 + 0.41 * away], look: [-12.5, 13.4, -206.2] };
+    });
+  };
   addEventListener('resize', measure);
   measure();
 
@@ -349,7 +373,7 @@ export async function createWorld(canvas: HTMLCanvasElement, sections: HTMLEleme
     // keep the subject clear of the text panel
     const wide = innerWidth > 800;
     const shift = pose ? pose.shift * innerWidth : wide ? innerWidth * 0.15 * Math.min(1, i + k) : 0;
-    camera.setViewOffset(innerWidth, innerHeight, -shift, wide ? 0 : innerHeight * 0.14, innerWidth, innerHeight);
+    camera.setViewOffset(innerWidth, high(), -shift, wide ? 0 : high() * (pose ? 0.14 : lerp(lifts[i], lifts[i + 1], k)), innerWidth, high());
     camera.updateMatrixWorld();
 
     wind.value = time;
@@ -362,8 +386,8 @@ export async function createWorld(canvas: HTMLCanvasElement, sections: HTMLEleme
     });
     // the gates close ten seconds before the bridge lifts, and it waits until the last car is off
     const opening = (at: number) => smoothstep(Math.sin((at / 90) * Math.PI * 2), 0.6, 0.96);
-    const gap = THREE.MathUtils.clamp(time - clock, 0, 0.1);
-    clock = time;
+    const gap = THREE.MathUtils.clamp(time - ticks, 0, 0.1);
+    ticks = time;
     const closed = raised > 0.001 || opening(time) > 0 || opening(time + 10) > 0;
     signal.emissiveIntensity = closed && (still || time % 1.2 < 0.7) ? 2.4 : 0;
     traffic.step(still ? 0 : gap, closed, renderer.domElement.height);
@@ -429,8 +453,8 @@ export async function createWorld(canvas: HTMLCanvasElement, sections: HTMLEleme
     let count = 0;
     while (count < 14 && (count < 1 || performance.now() < until)) { draw(now / 1000, 1); now = await frame(); count++; }
     const pace = (now - from) / count;
-    if (pace < 19 || sharpness <= 0.75) break;
-    sharpness = Math.max(0.75, sharpness * THREE.MathUtils.clamp(Math.sqrt(17 / pace), 0.5, 0.92));
+    if (pace < 19 || sharpness <= softest) break;
+    sharpness = Math.max(softest, sharpness * THREE.MathUtils.clamp(Math.sqrt(17 / pace), 0.5, 0.92));
     resize();
   }
 
@@ -442,9 +466,9 @@ export async function createWorld(canvas: HTMLCanvasElement, sections: HTMLEleme
     last = ms;
     scroll = stepScroll(ms);
     slow = THREE.MathUtils.clamp(slow + (gap > 24 ? 1 : -0.5), 0, 60);
-    if (slow >= 60 && sharpness > 0.75 && !isMoving()) { // never resize during a scroll
+    if (slow >= 60 && sharpness > softest && !isMoving()) { // never resize during a scroll
       slow = 0;
-      sharpness = Math.max(0.75, sharpness * 0.85);
+      sharpness = Math.max(softest, sharpness * 0.85);
       resize();
     }
     draw(still ? 12 : ms / 1000, still ? 1 : 1 - Math.exp(-gap / 90));

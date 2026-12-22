@@ -92,8 +92,9 @@ function barge(maps: THREE.Texture[]): { group: THREE.Group; step: (time: number
   group.add(screen);
   group.traverse((node) => node.layers.enable(1));
   // beside the ship in the opening view; a phone sees a narrower slice, so there it floats further left
-  const angle = THREE.MathUtils.degToRad(innerWidth < 800 ? 38 : 21.5);
-  group.position.set(-330 + Math.cos(angle) * 178, 0, 290 - Math.sin(angle) * 178);
+  const angle = THREE.MathUtils.degToRad(innerWidth < 800 ? 33.5 : 21.5);
+  const away = innerWidth < 800 ? 128 : 178;
+  group.position.set(-330 + Math.cos(angle) * away, 0, 290 - Math.sin(angle) * away);
   group.rotation.y = angle - Math.PI / 2;
   const rest = group.quaternion.clone();
   const step = (time: number, stop: number) => {
