@@ -58,6 +58,5 @@ export const stops: Stop[] = [
   },
 ];
 
-export const footer = `<p><b>Harbor Hack</b><br>Student-organized event at Texas A&amp;M University at Galveston</p>
-<nav aria-label="Footer"><a href="#top">Home</a><a href="#problems">Problems</a><a href="#schedule">Schedule</a><a href="#parking">Parking</a><a href="#faq">FAQ</a></nav>
-<p class="credit">Map data © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a><br>Sky, textures and scanned models from <a href="https://polyhaven.com">Poly Haven</a></p>`;
+export const footer = `<p>Student-organized event at Texas A&amp;M University at Galveston</p>
+<p>Map data © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>. Sky, textures and models from <a href="https://polyhaven.com">Poly Haven</a>.</p>`;

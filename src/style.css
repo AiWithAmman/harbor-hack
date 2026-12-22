@@ -45,22 +45,12 @@ td:first-child{padding-right:20px}
 details{border-bottom:1px solid #ffffff38;padding:12px 0}
 details p{margin-top:6px}
 summary{cursor:pointer;font-weight:650}
-footer{position:absolute;inset:auto 0 0;display:flex;justify-content:space-between;align-items:flex-end;gap:20px 48px;padding:20px 5vw 22px;border-top:1px solid #ffffff38;background:rgba(var(--sea),.62);font-size:14px;line-height:1.55}
-footer b{font-size:16px;font-weight:750;font-stretch:125%}
-footer nav{display:flex;flex-wrap:wrap;gap:6px 24px;font-weight:600}
-footer nav a{text-decoration:none}
-footer a:hover{text-decoration:underline;text-underline-offset:4px}
-footer .credit{text-align:right}
+/* one quiet line that fades in from the picture */
+footer{position:absolute;inset:auto 0 0;display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 40px;padding:56px 5vw 24px;background:linear-gradient(0deg,rgba(var(--sea),.88),rgba(var(--sea),0));font-size:13.5px;line-height:1.5;color:#ffffffd9}
+footer a{text-underline-offset:3px;text-decoration-color:#ffffff80}
 #loading{position:fixed;right:5vw;top:84px;z-index:2;font-weight:600}
-@media(max-width:1180px){
- footer{flex-wrap:wrap}
- footer nav{order:-1;width:100%}
-}
 @media(max-width:800px){
- footer nav{order:0}
  #join .panel{padding:0 18px 28px}
- footer{position:static;flex-direction:column;align-items:flex-start;gap:14px;padding:18px 18px 22px}
- footer .credit{text-align:left}
  body{font-size:16px}
  body>nav{padding:14px 18px}
  body>nav div a:not(.btn){display:none}
@@ -68,4 +58,5 @@ footer .credit{text-align:right}
  section,#top{align-items:flex-end;padding:84px 18px 30px}
  h1{font-size:clamp(44px,14vw,72px)}
  #join{flex-direction:column;align-items:stretch;justify-content:flex-end;padding:84px 0 0}
+ footer{position:static;flex-direction:column;padding:0 18px 22px;background:none}
 }
