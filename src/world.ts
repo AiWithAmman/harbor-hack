@@ -351,6 +351,10 @@ export async function createWorld(canvas: HTMLCanvasElement, sections: HTMLEleme
   };
   addEventListener('resize', measure);
   measure();
+  // words change height when the tower takes over the schedule or a question is opened
+  const watcher = new ResizeObserver(measure);
+  for (const section of sections) watcher.observe(section.querySelector('.panel')!);
+  let rise = lifts[0];
 
   const draw = (time: number, ease: number, pose?: { eye: number[]; look: number[]; shift: number; night?: number }) => {
     let i = 0;
@@ -364,6 +368,7 @@ export async function createWorld(canvas: HTMLCanvasElement, sections: HTMLEleme
     lookGoal.fromArray(view(i).look).lerp(next.fromArray(view(i + 1).look), k);
     hour = pose?.night ?? lerp(hour, lerp(stops[i].night, stops[i + 1].night, k), ease);
     setHour(hour);
+    rise = lerp(rise, lerp(lifts[i], lifts[i + 1], k), ease);
     eye.lerp(eyeGoal, ease);
     look.lerp(lookGoal, ease);
     if (pose) { eye.fromArray(pose.eye); look.fromArray(pose.look); }
@@ -373,7 +378,7 @@ export async function createWorld(canvas: HTMLCanvasElement, sections: HTMLEleme
     // keep the subject clear of the text panel
     const wide = innerWidth > 800;
     const shift = pose ? pose.shift * innerWidth : wide ? innerWidth * 0.15 * Math.min(1, i + k) : 0;
-    camera.setViewOffset(innerWidth, high(), -shift, wide ? 0 : high() * (pose ? 0.14 : lerp(lifts[i], lifts[i + 1], k)), innerWidth, high());
+    camera.setViewOffset(innerWidth, high(), -shift, wide ? 0 : high() * (pose ? 0.14 : rise), innerWidth, high());
     camera.updateMatrixWorld();
 
     wind.value = time;
