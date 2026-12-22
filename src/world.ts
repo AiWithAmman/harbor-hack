@@ -23,7 +23,7 @@ const SUN = new THREE.Vector3(-0.9899, 0.1388, -0.0297); // 7 PM on April 2 in G
 const night = { value: 0 };
 const FLOOD = new THREE.Vector3(-208, 1.835, -234); // spare road scenery
 const FOG = 0.00036;
-const REACH: Record<string, number> = { reed: 170, shrub: 330, bottle: 120, crate: 120, tyre: 120, jerrycan: 120, bench: 260, picnic: 260, rock_a: 330, rock_b: 330 };
+const REACH: Record<string, number> = { reed: 120, shrub: 330, bottle: 120, crate: 120, tyre: 120, jerrycan: 120, bench: 260, picnic: 260, rock_a: 330, rock_b: 330 };
 
 function createSky(small: boolean): THREE.Mesh {
   const map = texture(small ? 'sky_small' : 'sky', false, false);
@@ -218,7 +218,7 @@ export async function createWorld(canvas: HTMLCanvasElement, sections: HTMLEleme
     const source = trees[kind] ?? props.getObjectByName(kind) ?? scan.getObjectByName(kind);
     if (!source) continue;
     source.position.set(0, 0, 0);
-    plant(kind, spots, source, far[kind] ?? (SWAP[kind] ? propsFar.getObjectByName(kind) : undefined), kind === 'reed' ? 45 : kind === 'shrub' ? 60 : 90, chunks, scene);
+    plant(kind, spots, source, far[kind] ?? props.getObjectByName(`${kind}_lite`) ?? (SWAP[kind] ? propsFar.getObjectByName(kind) : undefined), kind === 'reed' ? 45 : kind === 'shrub' ? 60 : 90, chunks, scene);
   }
 
   scene.add(await raiseFlags(), cityLights());
@@ -349,7 +349,10 @@ export async function createWorld(canvas: HTMLCanvasElement, sections: HTMLEleme
     water.material.uniforms.time.value = time;
     if (!renderer.shadowMap.needsUpdate) {
       const nearRoad = highwater.visible && Math.hypot(eye.x - FLOOD.x, eye.z - FLOOD.z) < 95 && eye.y < 30;
+      const kept = chunks.filter((chunk) => chunk.mesh.visible && Math.hypot(chunk.x - eye.x, chunk.z - eye.z) > 330);
+      for (const chunk of kept) chunk.mesh.visible = false; // far trees are too small to see in the water
       water.reflect(renderer, scene, camera, nearRoad ? FLOOD.y : 0, flood);
+      for (const chunk of kept) chunk.mesh.visible = true;
     } // shadows must first be drawn from the main camera
     composer.render();
   };

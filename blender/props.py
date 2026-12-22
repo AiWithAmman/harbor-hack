@@ -38,17 +38,18 @@ def car(g, L_, W_, r, belt, house, bed=None, pillars=()):
 car('sedan', 4.75, 1.86, .335, [(-2.38, .93), (-1.9, 1.02), (-.9, .99), (.9, .93), (1.7, .84), (2.38, .66)], [(-1.95, 0), (-1.45, .27), (-.75, .47), (-.1, .5), (.35, .44), (.75, .24), (1.2, 0)], pillars=(-.32,))
 car('suv', 4.75, 1.94, .365, [(-2.38, 1.06), (-1.9, 1.1), (1.0, 1.06), (1.8, .99), (2.38, .8)], [(-2.3, 0), (-2.2, .32), (-1.95, .58), (-1, .66), (-.1, .65), (.35, .56), (.75, .3), (1.15, 0)], pillars=(-1.35, -.25))
 car('pickup', 5.85, 2.03, .4, [(-2.93, 1.14), (-.95, 1.14), (1.5, 1.12), (2.3, 1.08), (2.93, .92)], [(-.9, 0), (-.82, .4), (-.62, .68), (.2, .74), (.62, .66), (1.02, .38), (1.42, 0)], (-2.82, -.98), pillars=(.05,))
-def palm(g, h_, lean, n, seed):
+def palm(g, h_, lean, n, seed, F=26, w_=.052, sides=12):
     r_ = random.Random(seed); N = 12; pts = [np.array((lean * (i / N) ** 2, 0, h_ * i / N)) for i in range(N + 1)]
-    for i in range(N): t = i / N; rod('palmtrunk', pts[i], pts[i + 1], .23 - .07 * t + (.09 if i == 0 else 0), 12, .23 - .07 * (t + 1 / N), g=g, caps=False)
+    for i in range(N): t = i / N; rod('palmtrunk', pts[i], pts[i + 1], .23 - .07 * t + (.09 if i == 0 else 0), sides, .23 - .07 * (t + 1 / N), g=g, caps=False)
     top_ = pts[-1]
     for k in range(n):
         a = k * 2.39996; e = 1.25 - 2.15 * (k / n) + r_.uniform(-.1, .1); L_ = r_.uniform(.95, 1.35); d = np.array((math.cos(a) * math.cos(e), math.sin(a) * math.cos(e), math.sin(e))); hub = top_ + d * L_ - np.array((0, 0, .12 * L_)); beam('frond', top_, hub, .045, .03, (.55, .6, .3), g)
-        s_ = np.array((-math.sin(a), math.cos(a), 0)); up = np.cross(d, s_); up = up if up[2] > 0 else -up; dead = k > n * .86; col = (.62, .5, .3) if dead else (r_.uniform(.8, 1.05),) * 3; F = 26; R = r_.uniform(1.0, 1.25)
+        s_ = np.array((-math.sin(a), math.cos(a), 0)); up = np.cross(d, s_); up = up if up[2] > 0 else -up; dead = k > n * .86; col = (.62, .5, .3) if dead else (r_.uniform(.8, 1.05),) * 3; R = r_.uniform(1.0, 1.25)
         for j in range(F):
-            b = (j / (F - 1) - .5) * 4.3; dd = d * math.cos(b) + s_ * math.sin(b); fold = .16 * (1 if j % 2 else -1); w_ = .052; pr = np.cross(dd, up); m0 = hub + dd * R * .55 + up * (.1 + fold * .3); m1 = hub + dd * R * r_.uniform(.9, 1.08) - np.array((0, 0, .34 * R * r_.uniform(.7, 1.3)))
+            b = (j / (F - 1) - .5) * 4.3; dd = d * math.cos(b) + s_ * math.sin(b); fold = .16 * (1 if j % 2 else -1); pr = np.cross(dd, up); m0 = hub + dd * R * .55 + up * (.1 + fold * .3); m1 = hub + dd * R * r_.uniform(.9, 1.08) - np.array((0, 0, .34 * R * r_.uniform(.7, 1.3)))
             quad('frond', hub, m0 + pr * w_, m0 + up * .03, m0 - pr * w_, col, g); face('frond', [m0 - pr * w_, m0 + pr * w_, m1], tuple(c_ * 1.12 for c_ in col), g)
 palm('palm', 8.4, .7, 40, 3); palm('palm2', 6.3, -.4, 36, 8)
+palm('palm_lite', 8.4, .7, 40, 3, 9, .13, 5); palm('palm2_lite', 6.3, -.4, 36, 8, 9, .13, 5)  # seen from far away
 r_ = random.Random(4)
 for i in range(38):
     a, q = r_.uniform(0, math.tau), r_.uniform(0, .5); x, y = q * math.cos(a), q * math.sin(a); h_ = r_.uniform(.55, 1.15); la, lb = r_.uniform(0, math.tau), r_.uniform(.12, .5); u_ = np.array((math.cos(la + 1.57), math.sin(la + 1.57), 0)) * .0085; t = np.array((math.cos(la), math.sin(la), 0)) * lb

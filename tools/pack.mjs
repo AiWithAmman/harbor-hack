@@ -28,7 +28,7 @@ for (const [src, out, textured] of jobs) {
 
 // distant versions: simplified bodies and trunks, one leaf card in three drawn larger
 await MeshoptSimplifier.ready;
-const targets = { sedan: 0.16, suv: 0.16, pickup: 0.16, palm: 0.3, palm2: 0.3, oak: 0.12, bush: 0.06, shrub: 0 };
+const targets = { sedan: 0.16, suv: 0.16, pickup: 0.16, oak: 0.12, bush: 0.06, shrub: 0 };
 for (const file of ['props', 'oak', 'bush', 'shrub']) {
   const doc = await io.read(`public/world/${file}.glb`);
   for (const node of doc.getRoot().listNodes()) {
@@ -63,7 +63,7 @@ for (const file of ['props', 'oak', 'bush', 'shrub']) {
       } else if (name.startsWith('frond')) out = [...index];
       else {
         const goal = Math.floor((index.length * share) / 3) * 3;
-        out = goal ? [...MeshoptSimplifier.simplifySloppy(index, points, 3, null, goal, 0.2)[0]] : [];
+        out = goal ? [...MeshoptSimplifier.simplifySloppy(index, points, 3, null, name === 'trim' ? goal / 2 - ((goal / 2) % 3) : goal, 0.2)[0]] : [];
       }
       if (!out.length) { prim.dispose(); continue; }
       prim.setIndices(doc.createAccessor().setType('SCALAR').setArray(new Uint32Array(out)).setBuffer(doc.getRoot().listBuffers()[0]));
