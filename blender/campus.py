@@ -211,6 +211,13 @@ for dx, dy in ((1, 0), (0, 1), (-1, 0), (0, -1)):
     up = np.array((0, 0, 1))
     for h in range(12): t = math.tau * h / 12; dd = uu * math.sin(t) + up * math.cos(t); beam('paint', o3 + nn * .14 + dd * .88, o3 + nn * .14 + dd * 1.07, .07 if h % 3 else .12, .02, DARK)
     for t, l, wv in ((math.tau * 7 / 12, .62, .1), (0, .92, .07)): dd = uu * math.sin(t) + up * math.cos(t); beam('paint', o3 + nn * .16 - dd * .15, o3 + nn * .16 + dd * l, wv, .02, DARK)
+# the evening's schedule, one line on each stone block of the face that looks at the camera
+PLAN = [('7:00', 'Check in'), ('7:20', 'Finalize teams'), ('7:30', 'Start building'), ('10:30', 'Submit project'), ('10:45', 'Demos'), ('11:40', 'Awards')]
+nf = max([np.array((ca * dx - sa * dy, sa * dx + ca * dy, 0)) for dx, dy in ((1, 0), (0, 1), (-1, 0), (0, -1))], key=lambda q: np.dot(q[:2], (56, -56))); uf = np.array((-nf[1], nf[0], 0))
+slope = math.atan2(1.15, 17.6); nt = nf * math.cos(slope) + np.array((0, 0, math.sin(slope))); vt = np.cross(nt, uf)
+for i, (hour, what) in enumerate(PLAN):
+    k = (7 - i + .5) / 9; o3 = np.array((cx, cy, z + 1.7 + 17.6 * k)) + nf * (hz(k) + .035)
+    text('towertime', hour, o3 + vt * .1, uf, nt, 1.0, depth=.02, font=os.path.join(os.path.dirname(os.path.abspath(__file__)), 'archivo-sign.ttf')); text('towertext', what, o3 - vt * .66, uf, nt, .58, depth=.02, font=os.path.join(os.path.dirname(os.path.abspath(__file__)), 'archivo-sign.ttf'))
 # flag poles and benches in the quad, entrance sign
 for i in range(3):  # the cloth itself is animated in src/flags.ts
     x, y = np.add(M.quad_center, unit(b, c) * (16 + i * 4)); h = 12 if i == 2 else 11

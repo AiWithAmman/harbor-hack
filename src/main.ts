@@ -24,7 +24,10 @@ const loading = document.querySelector<HTMLElement>('#loading')!;
 createWorld(document.querySelector<HTMLCanvasElement>('#c')!, [...main.querySelectorAll('section')], (share) => {
   if (!failed) loading.textContent = `Loading the harbor ${Math.round(share * 100)}%`;
 })
-  .then(() => loading.remove())
+  .then(() => {
+    loading.remove();
+    document.documentElement.classList.add('tower');
+  })
   .catch((error) => {
     failed = true;
     console.error(error);

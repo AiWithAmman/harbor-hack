@@ -32,8 +32,9 @@ export const stops: Stop[] = [
   },
   {
     id: 'schedule',
-    eye: [44, 8.5, -150], look: [-16, 13.5, -208], night: 0.62, hop: 22,
-    html: `<h2>One Friday night, 7 to midnight</h2><table><tr><td>7:00</td><td>Check in (room to be announced), see the problems and rules</td></tr><tr><td>7:20</td><td>Finalize teams</td></tr><tr><td>7:30</td><td>Start building</td></tr><tr><td>10:30</td><td>Submit on Devpost</td></tr><tr><td>10:45</td><td>Demos: 3 minutes, then 1 minute of questions</td></tr><tr><td>11:40</td><td>Judging and awards, done by midnight</td></tr></table>`,
+    eye: [9.7, 10, -193.6], look: [-12.5, 16.4, -206.2], night: 0.62, hop: 22,
+    narrow: { eye: [44, 8.5, -150], look: [-16, 13.5, -208] },
+    html: `<h2>One Friday night, 7&nbsp;to&nbsp;midnight</h2><div class="brief"><p>The plan is on the clock tower.</p><p>Check-in room to be announced. You will see the problems and rules there.</p><p>Submit your project on Devpost. Demos are 3 minutes, then 1 minute of questions.</p><p>Judging and awards are done by midnight.</p></div><table><tr><td>7:00</td><td>Check in (room to be announced), see the problems and rules</td></tr><tr><td>7:20</td><td>Finalize teams</td></tr><tr><td>7:30</td><td>Start building</td></tr><tr><td>10:30</td><td>Submit on Devpost</td></tr><tr><td>10:45</td><td>Demos: 3 minutes, then 1 minute of questions</td></tr><tr><td>11:40</td><td>Judging and awards, done by midnight</td></tr></table>`,
   },
   {
     id: 'judging',

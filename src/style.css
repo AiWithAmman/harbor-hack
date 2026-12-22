@@ -40,6 +40,12 @@ section:not(:last-child){margin-bottom:55vh}
 table{width:100%;border-collapse:collapse;margin-bottom:16px;font-variant-numeric:tabular-nums}
 td{padding:10px 0;border-bottom:1px solid #ffffff38;vertical-align:top;line-height:1.4}
 td:first-child{padding-right:20px}
+/* on a wide screen the schedule is lettered on the clock tower; the table stays for phones, screen readers and pages without 3D */
+.brief{display:none}
+@media(min-width:801px){
+ .tower .brief{display:block}
+ .tower #schedule table{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+}
 #judging td:last-child,#schedule td:first-child{color:var(--signal);font-weight:700;font-stretch:112%}
 #judging td:last-child{text-align:right}
 details{border-bottom:1px solid #ffffff38;padding:12px 0}

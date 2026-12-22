@@ -91,6 +91,8 @@ const looks: Record<string, Look> = {
   deck: { rough: 0.85, macro: 0.3 },
   frame: { rough: 0.42, metal: 0.55, tint: 0.2 },
   blind: { rough: 0.9, tint: 0.55, lit: 0.55 },
+  towertime: { rough: 0.55 },
+  towertext: { rough: 0.6 },
   signwhite: { rough: 0.6, lit: 0.85 },
   lampglow: { rough: 0.4, lit: 2.1 },
   line: { rough: 0.75, tint: 0.72 },
@@ -158,6 +160,8 @@ export function material(name: string): THREE.Material {
     const look = looks[name] ?? {};
     const std = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: look.rough ?? 1, metalness: look.metal ?? 0, envMapIntensity: look.env ?? 1 });
     std.color.setScalar(2 * (look.tint ?? 1)); // vertex tints are stored at half strength
+    if (name === 'towertime') std.color.setRGB(0.3, 0.012, 0.03);
+    if (name === 'towertext') std.color.setRGB(0.035, 0.04, 0.05);
     if (name === 'yellow') std.color.setRGB(1.1, 0.62, 0.08);
     if (look.set) {
       const repeat = 1 / (look.metres ?? 1);
