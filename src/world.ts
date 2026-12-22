@@ -9,6 +9,7 @@ import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPa
 import { N8AOPass } from 'n8ao';
 import { stops } from './content';
 import { raiseFlags } from './flags';
+import { showSponsors } from './sponsors';
 import { isMoving, stepScroll, takeOver } from './scroll';
 import { HAZE, eve, foliage, material, texture, texturesReady, wind } from './materials';
 import { Harbor } from './water';
@@ -223,6 +224,8 @@ export async function createWorld(canvas: HTMLCanvasElement, sections: HTMLEleme
 
   scene.add(await raiseFlags(), cityLights());
 
+  const sponsor = await showSponsors(scene, places.post ?? []);
+
   const water = new Harbor(small ? 512 : 1024, SUN, glint);
   water.material.uniforms.fogDensity.value = FOG;
   scene.add(water);
@@ -346,6 +349,7 @@ export async function createWorld(canvas: HTMLCanvasElement, sections: HTMLEleme
       chunk.mesh.visible = away < chunk.far && !(distant && !chunk.light);
       if (chunk.light) chunk.mesh.geometry = distant ? chunk.light : chunk.near;
     }
+    sponsor(time, pose ? pose.night ?? 0 : smoothstep(i + k, stops.length - 1.45, stops.length - 1.05), renderer.domElement.height);
     water.material.uniforms.time.value = time;
     if (!renderer.shadowMap.needsUpdate) {
       const nearRoad = highwater.visible && Math.hypot(eye.x - FLOOD.x, eye.z - FLOOD.z) < 95 && eye.y < 30;

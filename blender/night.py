@@ -11,6 +11,7 @@ for p_ in M.paths_l:
             if blocked.contains(Point(x, y)) or math.dist((x, y), M.quad_center) < 13 or any(math.dist((x, y), q) < 17 for q in posts) or any(math.dist((x, y), q) < 2.4 for q in taken): continue
             posts.append((x, y)); break
 for x, y in posts:
+    put('post', x, y, rot=0)
     rod('concrete', (x, y, G - .1), (x, y, G + .3), .2, 12); rod('paint', (x, y, G), (x, y, G + 3.7), .065, 10, .05, (.05, .05, .055)); rod('paint', (x, y, G + 3.68), (x, y, G + 3.76), .17, 14, col=(.05, .05, .055))
     rod('lampglow', (x, y, G + 3.76), (x, y, G + 4.16), .13, 14, .15); rod('paint', (x, y, G + 4.16), (x, y, G + 4.24), .25, 16, .06, (.05, .05, .055)); LAMPS.append((x, y, 3.9, .3))
 # red: lamp pools, green: floodlit fronts, blue: light spilling out of the buildings. One metre per pixel, square-root coded
