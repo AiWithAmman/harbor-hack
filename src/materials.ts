@@ -77,6 +77,7 @@ type Shader = Parameters<THREE.Material['onBeforeCompile']>[0];
 
 /** Adds world-space weathering and facade joints so repeats never show. */
 function weather(material: THREE.MeshStandardMaterial, look: Look): void {
+  material.customProgramCacheKey = () => `weather${look.panel}${look.macro}`; // each look needs its own shader
   material.onBeforeCompile = (shader: Shader) => {
     shader.uniforms.grain = { value: noise() };
     shader.vertexShader = shader.vertexShader
@@ -165,6 +166,7 @@ function panes(glass: THREE.MeshStandardMaterial): void {
 export function foliage(map: THREE.Texture | null, color: number, sway: number): THREE.MeshStandardMaterial {
   const leaf = new THREE.MeshStandardMaterial({ color, map, vertexColors: true, side: THREE.DoubleSide, roughness: 0.85, envMapIntensity: 0.85, alphaTest: map ? 0.42 : 0, alphaToCoverage: !!map });
   if (!map) leaf.color.multiplyScalar(2);
+  leaf.customProgramCacheKey = () => `leaf${!!map}${sway}`;
   leaf.onBeforeCompile = (shader: Shader) => {
     shader.uniforms.wind = wind;
     shader.vertexShader = shader.vertexShader

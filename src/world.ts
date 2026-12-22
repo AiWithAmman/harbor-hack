@@ -8,6 +8,7 @@ import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { N8AOPass } from 'n8ao';
 import { stops } from './content';
+import { raiseFlags } from './flags';
 import { isMoving, stepScroll, takeOver } from './scroll';
 import { HAZE, foliage, material, texture, texturesReady, wind } from './materials';
 import { Harbor } from './water';
@@ -169,6 +170,8 @@ export async function createWorld(canvas: HTMLCanvasElement, sections: HTMLEleme
     source.position.set(0, 0, 0);
     plant(kind, spots, source, far[kind] ?? (SWAP[kind] ? propsFar.getObjectByName(kind) : undefined), kind === 'reed' ? 45 : kind === 'shrub' ? 60 : 90, chunks, scene);
   }
+
+  scene.add(await raiseFlags());
 
   const water = new Harbor(small ? 512 : 1024, SUN, sunColor);
   water.material.uniforms.fogDensity.value = FOG;

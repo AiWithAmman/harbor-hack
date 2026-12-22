@@ -212,14 +212,11 @@ for dx, dy in ((1, 0), (0, 1), (-1, 0), (0, -1)):
     for h in range(12): t = math.tau * h / 12; dd = uu * math.sin(t) + up * math.cos(t); beam('paint', o3 + nn * .14 + dd * .88, o3 + nn * .14 + dd * 1.07, .07 if h % 3 else .12, .02, DARK)
     for t, l, wv in ((-.92, .62, .1), (.84, .92, .07)): dd = uu * math.sin(t) + up * math.cos(t); beam('paint', o3 + nn * .16 - dd * .15, o3 + nn * .16 + dd * l, wv, .02, DARK)
 # flag poles and benches in the quad, entrance sign
-for i, colr in enumerate(((.5, .03, .05), (.03, .06, .25), MAROON)):
-    x, y = np.add(M.quad_center, unit(b, c) * (16 + i * 4)); rod('paint', (x, y, z), (x, y, z + 11), .07, 10, .04, (.8, .8, .82)); ball('paint', (x, y, z + 11), .12, 8, 5, col=(.8, .65, .3))
-    for k in range(8):
-        w0, w1 = .12 * math.sin(k * .9), .12 * math.sin((k + 1) * .9)
-        def cl(j): return ((.62, .02, .04) if j % 2 == 0 else (.9, .9, .9)) if i == 0 else ((.02, .05, .2) if k < 3 else ((.9, .9, .9) if j > 3 else (.55, .02, .04))) if i == 1 else MAROON
-        for j in range(8):
-            zz = z + 9 + j * .225; pts = [(x + k * .34, y + w0, zz), (x + k * .34 + .34, y + w1, zz), (x + k * .34 + .34, y + w1, zz + .225), (x + k * .34, y + w0, zz + .225)]
-            cc = (.02, .04, .18) if i == 0 and k < 3 and j > 3 else cl(j); face('cloth', pts, cc); face('cloth', pts[::-1], cc)
+for i in range(3):  # the cloth itself is animated in src/flags.ts
+    x, y = np.add(M.quad_center, unit(b, c) * (16 + i * 4)); h = 12 if i == 2 else 11
+    rod('concrete', (x, y, z), (x, y, z + .25), .45, 20); rod('paint', (x, y, z), (x, y, z + h), .085, 14, .045, (.8, .8, .82)); ball('paint', (x, y, z + h + .06), .12, 12, 8, col=(.8, .62, .22))
+    print('FLAG', round(float(x), 3), round(z + h, 3), round(float(-y), 3))
+    rod('cloth', (x + .16, y, z + 1.2), (x + .11, y, z + h - .1), .012, 5, col=(.8, .8, .78)); rod('paint', (x + .1, y, z + 1.2), (x + .2, y, z + 1.2), .03, 6, col=(.6, .6, .6))
 for i in range(8): t = i / 8 * math.tau + .3; put('bench', cx + 8.7 * math.cos(t), cy + 8.7 * math.sin(t), z, t + math.pi / 2)
 sx, sy = P(497, -14); su = unit(P(470, 5), P(510, -30)); sn = np.array((-su[1], su[0])); r = math.atan2(su[1], su[0])
 box('concrete', sx, sy, z, 8.4, 1.6, .7, r); box('paint', sx, sy, z + .7, 7.6, .35, 2.4, r, (.72, .72, .73)); q = np.array((sx, sy)) - su * 4.2; box('paint', *q, z + .3, .5, .7, 4.2, r, MAROON); rod('concrete', (*(q - su * .9), z), (*(q - su * .9), z + 4.4), .42, 24, col=(1.25, 1.25, 1.22))

@@ -77,7 +77,7 @@ def palms(line, step, off=0, jitter=.6):
 palms(M.loop, 13, 9.8); palms(LineString(M.L(P, '505,-20 540,30 548,60')), 8); palms(M.pier_road, 16, -7.4)
 for k in ('atlantic', 'pacific'): palms(LineString(polys[k].buffer(5).exterior.coords), 13)
 palms(LineString(polys['ocsb'].buffer(6).exterior.coords), 11); palms(LineString(polys['library'].buffer(6).exterior.coords), 17)
-for a_, b_ in ((604, 20), (606, 40), (604, 70), (590, 80), (560, 20)): x, y = P(a_, b_); put('palm', x, y, s=random.uniform(1, 1.2))
+for a_, b_ in ((604, 20), (606, 40), (604, 70), (560, 20)): x, y = P(a_, b_); put('palm', x, y, s=random.uniform(1, 1.2))
 # shrubs against the buildings
 for k, poly in polys.items():
     if k in ('warehouse', 'warehouse2', 'seaaggie', 'marineops', 'wetlands'): continue
