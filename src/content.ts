@@ -13,7 +13,7 @@ export const stops: Stop[] = [
   {
     id: 'top',
     eye: [-330, 58, 290], look: [40, 8, -70], night: 0, hop: 16, axis: [-0.437, -0.8995],
-    html: `<h1>Harbor Hack</h1><p class="lead">Five hours to build software that helps our campus and our island.</p><p class="when">Friday, April 2, 2027, 7 PM (tentative)<br>Texas A&amp;M University at Galveston</p><a class="btn" href="#join">Sign up</a>`,
+    html: `<h1>Harbor Hack</h1><p class="lead">Five hours to build software that helps our campus and our island.</p><p class="when">Friday night, 7 PM. Date to be announced<br>Texas A&amp;M University at Galveston</p><a class="btn" href="#join">Sign up</a>`,
   },
   {
     id: 'about',
@@ -33,7 +33,7 @@ export const stops: Stop[] = [
   {
     id: 'schedule',
     eye: [44, 8.5, -150], look: [-16, 13.5, -208], night: 0.62, hop: 22,
-    html: `<h2>One Friday night, 7 to midnight</h2><table><tr><td>7:00</td><td>Check in, see the problems and rules</td></tr><tr><td>7:20</td><td>Finalize teams</td></tr><tr><td>7:30</td><td>Start building</td></tr><tr><td>10:30</td><td>Submit on Devpost</td></tr><tr><td>10:45</td><td>Demos: 3 minutes, then 1 minute of questions</td></tr><tr><td>11:40</td><td>Judging and awards, done by midnight</td></tr></table>`,
+    html: `<h2>One Friday night, 7 to midnight</h2><table><tr><td>7:00</td><td>Check in (room to be announced), see the problems and rules</td></tr><tr><td>7:20</td><td>Finalize teams</td></tr><tr><td>7:30</td><td>Start building</td></tr><tr><td>10:30</td><td>Submit on Devpost</td></tr><tr><td>10:45</td><td>Demos: 3 minutes, then 1 minute of questions</td></tr><tr><td>11:40</td><td>Judging and awards, done by midnight</td></tr></table>`,
   },
   {
     id: 'judging',
