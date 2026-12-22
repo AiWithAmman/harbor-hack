@@ -50,6 +50,7 @@ def palm(g, h_, lean, n, seed, F=26, w_=.052, sides=12):
             quad('frond', hub, m0 + pr * w_, m0 + up * .03, m0 - pr * w_, col, g); face('frond', [m0 - pr * w_, m0 + pr * w_, m1], tuple(c_ * 1.12 for c_ in col), g)
 palm('palm', 8.4, .7, 40, 3); palm('palm2', 6.3, -.4, 36, 8)
 palm('palm_lite', 8.4, .7, 40, 3, 9, .13, 5); palm('palm2_lite', 6.3, -.4, 36, 8, 9, .13, 5)  # seen from far away
+palm('palm_tiny', 8.4, .7, 22, 3, 5, .27, 4); palm('palm2_tiny', 6.3, -.4, 20, 8, 5, .27, 4)  # only a few pixels tall
 r_ = random.Random(4)
 for i in range(38):
     a, q = r_.uniform(0, math.tau), r_.uniform(0, .5); x, y = q * math.cos(a), q * math.sin(a); h_ = r_.uniform(.55, 1.15); la, lb = r_.uniform(0, math.tau), r_.uniform(.12, .5); u_ = np.array((math.cos(la + 1.57), math.sin(la + 1.57), 0)) * .0085; t = np.array((math.cos(la), math.sin(la), 0)) * lb

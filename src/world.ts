@@ -17,7 +17,7 @@ import { float } from './nature';
 import { Harbor } from './water';
 
 type Spot = [number, number, number, number, number, number, number, number]; // x, y, z, turn, scale, tint
-interface Chunk { kind: string; mesh: THREE.InstancedMesh; near: THREE.BufferGeometry; light?: THREE.BufferGeometry; swap: number; x: number; z: number; far: number }
+interface Chunk { kind: string; mesh: THREE.InstancedMesh; near: THREE.BufferGeometry; light?: THREE.BufferGeometry; tiny?: THREE.BufferGeometry; swap: number; x: number; z: number; far: number }
 
 // beyond this many metres the light version is drawn
 const SWAP: Record<string, number> = { sedan: 70, suv: 70, pickup: 70, oak: 95, bush: 70, shrub: 45, palm: 120, palm2: 120 };
@@ -26,7 +26,8 @@ const SUN = new THREE.Vector3(-0.9899, 0.1388, -0.0297); // 7 PM on April 2 in G
 const night = { value: 0 };
 const FLOOD = new THREE.Vector3(-208, 1.835, -234); // spare road scenery
 const FOG = 0.00036;
-const REACH: Record<string, number> = { reed: 120, shrub: 330, bottle: 120, crate: 120, tyre: 120, jerrycan: 120, bench: 260, picnic: 260, rock_a: 330, rock_b: 330 };
+const TINY = 210; // and beyond this the lightest one
+const REACH: Record<string, number> = { reed: 95, shrub: 330, bottle: 120, crate: 120, tyre: 120, jerrycan: 120, bench: 260, picnic: 260, rock_a: 330, rock_b: 330 };
 
 function createSky(small: boolean): THREE.Mesh {
   const map = texture(small ? 'sky_small' : 'sky', false, false);
@@ -105,7 +106,7 @@ function cityLights(): THREE.Points {
   return points;
 }
 
-function plant(kind: string, spots: Spot[], source: THREE.Object3D, light: THREE.Object3D | undefined, cell: number, chunks: Chunk[], scene: THREE.Scene): void {
+function plant(kind: string, spots: Spot[], source: THREE.Object3D, light: THREE.Object3D | undefined, tiny: THREE.Object3D | undefined, cell: number, chunks: Chunk[], scene: THREE.Scene): void {
   const meshes: THREE.Mesh[] = [];
   source.updateMatrixWorld(true);
   source.traverse((node) => node instanceof THREE.Mesh && meshes.push(node));
@@ -117,6 +118,9 @@ function plant(kind: string, spots: Spot[], source: THREE.Object3D, light: THREE
   };
   const counted = new Map<string, number>();
   light?.traverse((node) => node instanceof THREE.Mesh && lights.set(label(node, counted), node.geometry));
+  const tinies = new Map<string, THREE.BufferGeometry>();
+  const seen = new Map<string, number>();
+  tiny?.traverse((node) => node instanceof THREE.Mesh && tinies.set(label(node, seen), node.geometry));
   const nearCount = new Map<string, number>();
   const labels = new Map(meshes.map((mesh) => [mesh, label(mesh, nearCount)]));
   const cells = new Map<string, Spot[]>();
@@ -145,7 +149,7 @@ function plant(kind: string, spots: Spot[], source: THREE.Object3D, light: THREE
       if (/oak|palm|bush|buoy|marker/.test(kind)) made.layers.enable(1);
       scene.add(made);
       const { center } = made.boundingSphere!;
-      chunks.push({ kind, mesh: made, near: mesh.geometry, light: lights.get(labels.get(mesh)!), swap: light ? (SWAP[kind] ?? 1e9) + cell * 0.5 : 1e9, x: center.x, z: center.z, far: (REACH[kind] ?? 1400) + cell * 0.7 });
+      chunks.push({ kind, mesh: made, near: mesh.geometry, light: lights.get(labels.get(mesh)!), tiny: tinies.get(labels.get(mesh)!), swap: light ? (SWAP[kind] ?? 1e9) + cell * 0.5 : 1e9, x: center.x, z: center.z, far: (REACH[kind] ?? 1400) + cell * 0.7 });
     }
   }
 }
@@ -170,10 +174,11 @@ export async function createWorld(canvas: HTMLCanvasElement, sections: HTMLEleme
   const root = `${import.meta.env.BASE_URL}`;
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
   const load = async (name: string) => (await loader.loadAsync(`${root}world/${name}.glb?v=${STAMP}`)).scene;
-  const [env, campus, props, scan, oak, bush, shrub, propsFar, oakFar, bushFar, shrubFar, places] = await Promise.all([
+  const [env, campus, props, scan, oak, bush, shrub, propsFar, oakFar, bushFar, shrubFar, propsTiny, oakTiny, bushTiny, shrubTiny, places] = await Promise.all([
     new HDRLoader().loadAsync(`${root}textures/env.hdr?v=${STAMP}`),
     load('campus'), load('props'), load('scan'), load('oak'), load('bush'), load('shrub'),
     load('props_far'), load('oak_far'), load('bush_far'), load('shrub_far'),
+    load('props_tiny'), load('oak_tiny'), load('bush_tiny'), load('shrub_tiny'),
     fetch(`${root}world/placements.json?v=${STAMP}`).then((reply) => reply.json() as Promise<Record<string, Spot[]>>),
   ]);
   env.mapping = THREE.EquirectangularReflectionMapping;
@@ -204,7 +209,7 @@ export async function createWorld(canvas: HTMLCanvasElement, sections: HTMLEleme
       node.material.name = name;
       node.castShadow = !/terrain|puddle|guide|signblue|line|yellow|asphalt|parking|turf|court|paver|poolwater|glass|blind/.test(name);
       node.receiveShadow = true;
-      if (reflected && !/guide|signblue|line|yellow|blind|parking|turf|court|paver/.test(name)) node.layers.enable(1);
+      if (reflected && !/guide|signblue|line|yellow|blind|frame|tower|parking|turf|court|paver/.test(name)) node.layers.enable(1);
     });
   dress(campus, true);
   dress(props, false);
@@ -221,12 +226,14 @@ export async function createWorld(canvas: HTMLCanvasElement, sections: HTMLEleme
     });
   }
   const far: Record<string, THREE.Object3D> = { oak: oakFar, bush: bushFar, shrub: shrubFar };
+  const tiny: Record<string, THREE.Object3D> = { oak: oakTiny, bush: bushTiny, shrub: shrubTiny };
   const chunks: Chunk[] = [];
   for (const [kind, spots] of Object.entries(places)) {
     const source = trees[kind] ?? props.getObjectByName(kind) ?? scan.getObjectByName(kind);
     if (!source) continue;
     source.position.set(0, 0, 0);
-    plant(kind, spots, source, far[kind] ?? props.getObjectByName(`${kind}_lite`) ?? (SWAP[kind] ? propsFar.getObjectByName(kind) : undefined), kind === 'reed' ? 50 : kind === 'shrub' ? 85 : 100, chunks, scene);
+    plant(kind, spots, source, far[kind] ?? props.getObjectByName(`${kind}_lite`) ?? (SWAP[kind] ? propsFar.getObjectByName(kind) : undefined),
+      tiny[kind] ?? props.getObjectByName(`${kind}_tiny`) ?? (SWAP[kind] ? propsTiny.getObjectByName(kind) : undefined), kind === 'reed' ? 50 : kind === 'shrub' ? 85 : 100, chunks, scene);
   }
 
   scene.add(await raiseFlags(), cityLights());
@@ -383,15 +390,17 @@ export async function createWorld(canvas: HTMLCanvasElement, sections: HTMLEleme
     for (const chunk of chunks) {
       const away = Math.hypot(chunk.x - eye.x, eye.y * 0.7, chunk.z - eye.z);
       const distant = away > chunk.swap;
-      chunk.mesh.visible = away < chunk.far && !(distant && !chunk.light);
-      if (chunk.light) chunk.mesh.geometry = distant ? chunk.light : chunk.near;
+      const speck = distant && away > TINY && chunk.swap < 1e8;
+      const shape = speck ? chunk.tiny : distant ? chunk.light : chunk.near;
+      chunk.mesh.visible = away < chunk.far && !!shape;
+      if (shape) chunk.mesh.geometry = shape;
     }
     sponsor(time, i + k);
     water.material.uniforms.time.value = time;
     frame_ = (frame_ + 1) % 2;
     if (!renderer.shadowMap.needsUpdate && (preview || frame_ === 0)) { // every other frame is enough for a rippled mirror
       const nearRoad = highwater.visible && Math.hypot(eye.x - FLOOD.x, eye.z - FLOOD.z) < 95 && eye.y < 30;
-      const kept = chunks.filter((chunk) => chunk.mesh.visible && Math.hypot(chunk.x - eye.x, chunk.z - eye.z) > 330);
+      const kept = chunks.filter((chunk) => chunk.mesh.visible && Math.hypot(chunk.x - eye.x, chunk.z - eye.z) > 210);
       for (const chunk of kept) chunk.mesh.visible = false; // far trees are too small to see in the water
       water.reflect(renderer, scene, camera, nearRoad ? FLOOD.y : 0, flood);
       for (const chunk of kept) chunk.mesh.visible = true;

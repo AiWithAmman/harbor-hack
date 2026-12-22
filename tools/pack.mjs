@@ -28,7 +28,12 @@ for (const [src, out, textured] of jobs) {
 
 // distant versions: simplified bodies and trunks, one leaf card in three drawn larger
 await MeshoptSimplifier.ready;
-const targets = { sedan: 0.16, suv: 0.16, pickup: 0.16, oak: 0.12, bush: 0.06, shrub: 0 };
+// 'far' is used from about 70 m, 'tiny' from about 200 m; cards: keep one leaf card in this many, drawn this much larger
+const levels = {
+  far: { share: { sedan: 0.16, suv: 0.16, pickup: 0.16, oak: 0.12, bush: 0.06, shrub: 0 }, trim: 0.5, cards: 3, grow: 1.62 },
+  tiny: { share: { sedan: 0.05, suv: 0.05, pickup: 0.05, oak: 0.03, bush: 0, shrub: 0 }, trim: 0.25, cards: 9, grow: 2.7 },
+};
+for (const [level, { share: targets, trim, cards: every, grow }] of Object.entries(levels))
 for (const file of ['props', 'oak', 'bush', 'shrub']) {
   const doc = await io.read(`public/world/${file}.glb`);
   for (const node of doc.getRoot().listNodes()) {
@@ -54,22 +59,22 @@ for (const file of ['props', 'oak', 'bush', 'shrub']) {
         }
         out = [];
         cards.forEach((card, n) => {
-          if (n % 3) return;
+          if (n % every) return;
           const verts = [...card.verts], mid = [0, 1, 2].map((a) => verts.reduce((s, v) => s + points[v * 3 + a], 0) / verts.length);
-          for (const v of verts) for (const a of [0, 1, 2]) points[v * 3 + a] = mid[a] + (points[v * 3 + a] - mid[a]) * 1.62;
+          for (const v of verts) for (const a of [0, 1, 2]) points[v * 3 + a] = mid[a] + (points[v * 3 + a] - mid[a]) * grow;
           out.push(...card.index);
         });
         prim.setAttribute('POSITION', doc.createAccessor().setType('VEC3').setArray(points).setBuffer(doc.getRoot().listBuffers()[0]));
       } else if (name.startsWith('frond')) out = [...index];
       else {
         const goal = Math.floor((index.length * share) / 3) * 3;
-        out = goal ? [...MeshoptSimplifier.simplifySloppy(index, points, 3, null, name === 'trim' ? goal / 2 - ((goal / 2) % 3) : goal, 0.2)[0]] : [];
+        out = goal ? [...MeshoptSimplifier.simplifySloppy(index, points, 3, null, name === 'trim' ? Math.floor((goal * trim) / 3) * 3 : goal, level === 'tiny' ? 0.6 : 0.2)[0]] : [];
       }
       if (!out.length) { prim.dispose(); continue; }
       prim.setIndices(doc.createAccessor().setType('SCALAR').setArray(new Uint32Array(out)).setBuffer(doc.getRoot().listBuffers()[0]));
-      console.log('far', kind, name, index.length / 3, '->', out.length / 3);
+      console.log(level, kind, name, index.length / 3, '->', out.length / 3);
     }
   }
   await doc.transform(prune({ keepAttributes: true, keepLeaves: true, propertyTypes: [PropertyType.ACCESSOR] }), weld());
-  await io.write(`public/world/${file}_far.glb`, doc);
+  await io.write(`public/world/${file}_${level}.glb`, doc);
 }
