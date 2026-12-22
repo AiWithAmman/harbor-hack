@@ -54,7 +54,7 @@ function sheet(w: number, h: number): CanvasRenderingContext2D {
 }
 
 /** A work barge in the channel that carries a lit screen. */
-function barge(maps: THREE.Texture[]): { group: THREE.Group; step: (time: number) => void } {
+function barge(maps: THREE.Texture[]): { group: THREE.Group; step: (time: number, stop: number) => void } {
   const group = new THREE.Group();
   const steel = new THREE.MeshStandardMaterial({ color: 0x15181c, roughness: 0.6, metalness: 0.3 });
   const deck = new THREE.MeshStandardMaterial({ color: 0x4a4238, roughness: 0.9 });
@@ -94,7 +94,8 @@ function barge(maps: THREE.Texture[]): { group: THREE.Group; step: (time: number
   const angle = THREE.MathUtils.degToRad(innerWidth < 800 ? 38 : 21.5);
   group.position.set(-330 + Math.cos(angle) * 178, 0, 290 - Math.sin(angle) * 178);
   group.rotation.y = angle - Math.PI / 2;
-  const step = (time: number) => {
+  const step = (time: number, stop: number) => {
+    group.visible = innerWidth >= 800 || stop < 1.5; // on a phone the later stops fly through this spot
     group.position.y = Math.sin(time * 0.6) * 0.07;
     group.rotation.z = Math.sin(time * 0.5) * 0.004;
     const turn = time / 7;
@@ -151,7 +152,7 @@ function banners(list: Card[], posts: number[][]): THREE.Group {
   return group;
 }
 
-export async function showSponsors(scene: THREE.Scene, posts: number[][]): Promise<(time: number) => void> {
+export async function showSponsors(scene: THREE.Scene, posts: number[][]): Promise<(time: number, stop: number) => void> {
   await document.fonts.load('750 60px "Archivo Variable"').catch(() => undefined);
   const [all, main] = await Promise.all([cards(100), cards(250)]);
   const screen = () => {

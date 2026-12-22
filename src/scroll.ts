@@ -7,6 +7,7 @@ const clamp = (v: number) => Math.min(1, Math.max(0, v));
 /** Glides the page between wheel notches. Touch keeps the phone's own scrolling. */
 export function startScroll(items: HTMLElement[]): void {
   panels = items;
+  addBar();
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   lenis = new Lenis({ lerp: 0.085, wheelMultiplier: 0.9, anchors: { duration: 2.2, easing: (t) => (t < 0.5 ? 4 * t ** 3 : 1 - (2 - 2 * t) ** 3 / 2) } });
   let running = 0;
@@ -25,6 +26,43 @@ export function stepScroll(ms: number): number {
 }
 
 export const isMoving = () => Math.abs(lenis?.velocity ?? 0) > 0.2;
+
+/** A see-through scroll handle that floats over the picture instead of a solid strip beside it. */
+function addBar(): void {
+  if (matchMedia('(pointer: coarse)').matches) return; // phones already have one
+  const bar = document.createElement('div');
+  bar.className = 'bar';
+  bar.setAttribute('aria-hidden', 'true');
+  document.body.append(bar);
+  document.documentElement.classList.add('own-bar');
+  const sizes = () => {
+    const page = document.documentElement.scrollHeight;
+    const tall = Math.max(44, (innerHeight * innerHeight) / page);
+    return { tall, room: innerHeight - tall - 8, far: Math.max(1, page - innerHeight) };
+  };
+  const place = () => {
+    const { tall, room, far } = sizes();
+    bar.style.height = `${tall}px`;
+    bar.style.transform = `translateY(${4 + (scrollY / far) * room}px)`;
+  };
+  addEventListener('scroll', place, { passive: true });
+  new ResizeObserver(place).observe(document.body);
+  addEventListener('resize', place);
+  bar.addEventListener('pointerdown', (down) => {
+    down.preventDefault();
+    bar.setPointerCapture(down.pointerId);
+    const from = scrollY;
+    const drag = (move: PointerEvent) => {
+      const { room, far } = sizes();
+      const to = from + ((move.clientY - down.clientY) / room) * far;
+      if (lenis) lenis.scrollTo(to, { lerp: 0.3 });
+      else scrollTo(0, to);
+    };
+    bar.addEventListener('pointermove', drag);
+    bar.addEventListener('lostpointercapture', () => bar.removeEventListener('pointermove', drag), { once: true });
+  });
+  place();
+}
 
 function fade(): void {
   const boxes = panels.map((panel) => panel.getBoundingClientRect());

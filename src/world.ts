@@ -9,6 +9,7 @@ import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPa
 import { N8AOPass } from 'n8ao';
 import { stops } from './content';
 import { raiseFlags } from './flags';
+import { Traffic } from './traffic';
 import { showSponsors } from './sponsors';
 import { isMoving, stepScroll, takeOver } from './scroll';
 import { HAZE, eve, foliage, material, texture, texturesReady, wind } from './materials';
@@ -224,6 +225,13 @@ export async function createWorld(canvas: HTMLCanvasElement, sections: HTMLEleme
 
   scene.add(await raiseFlags(), cityLights());
 
+  const cars = [...places.moving_sedan, ...places.moving_suv, ...places.moving_pickup];
+  const traffic = new Traffic(places.route as unknown as number[][], places.gates[0], props, cars);
+  scene.add(traffic.group);
+  let raised = -1; // how far the drawbridge is open
+  let clock = 0;
+  const signal = material('redlamp') as THREE.MeshStandardMaterial;
+
   const sponsor = await showSponsors(scene, places.post ?? []);
 
   const water = new Harbor(small ? 512 : 1024, SUN, glint);
@@ -289,8 +297,8 @@ export async function createWorld(canvas: HTMLCanvasElement, sections: HTMLEleme
     HAZE.copy(hazes[0]).lerp(hazes[1], smoothstep(n, 0, 0.42)).lerp(hazes[2], smoothstep(n, 0.38, 0.85));
     (scene.fog as THREE.FogExp2).color.copy(HAZE);
     water.material.uniforms.daylight.value = daylight + 0.09 * smoothstep(n, 0.1, 0.8);
-    bloom.strength = lerp(0.16, 0.42, eve.value);
-    bloom.threshold = lerp(1, 0.85, eve.value);
+    bloom.strength = lerp(0.16, 0.2, eve.value);
+    bloom.threshold = 1;
   };
   let hour = stops[0].night;
 
@@ -332,8 +340,16 @@ export async function createWorld(canvas: HTMLCanvasElement, sections: HTMLEleme
       const paint = (mesh as THREE.Mesh).material as THREE.MeshBasicMaterial;
       paint.opacity = glow * (paint.name === 'guidefill' ? 0.3 : 1);
     });
-    const cycle = THREE.MathUtils.smoothstep(Math.sin((time / 70) * Math.PI * 2), 0.55, 0.95);
-    leaf.quaternion.setFromAxisAngle(leafAxis, cycle * 1.05);
+    // the gates close ten seconds before the bridge lifts, and it waits until the last car is off
+    const opening = (at: number) => smoothstep(Math.sin((at / 90) * Math.PI * 2), 0.6, 0.96);
+    const gap = THREE.MathUtils.clamp(time - clock, 0, 0.1);
+    clock = time;
+    const closed = raised > 0.001 || opening(time) > 0 || opening(time + 10) > 0;
+    signal.emissiveIntensity = closed && (still || time % 1.2 < 0.7) ? 2.4 : 0;
+    traffic.step(still ? 0 : gap, closed, renderer.domElement.height);
+    const want = traffic.onSpan ? 0 : opening(time);
+    raised = raised < 0 ? want : raised + THREE.MathUtils.clamp(want - raised, -0.25 * gap, 0.25 * gap);
+    leaf.quaternion.setFromAxisAngle(leafAxis, raised * 1.05);
     const lap = (time * 2.6) % 900;
     tug.position.set(430 - lap, Math.sin(time * 1.1) * 0.08, 262 + lap * 0.14);
     tug.rotation.set(0, Math.PI + 0.139, Math.sin(time * 0.9) * 0.012);
@@ -349,7 +365,7 @@ export async function createWorld(canvas: HTMLCanvasElement, sections: HTMLEleme
       chunk.mesh.visible = away < chunk.far && !(distant && !chunk.light);
       if (chunk.light) chunk.mesh.geometry = distant ? chunk.light : chunk.near;
     }
-    sponsor(time);
+    sponsor(time, i + k);
     water.material.uniforms.time.value = time;
     if (!renderer.shadowMap.needsUpdate) {
       const nearRoad = highwater.visible && Math.hypot(eye.x - FLOOD.x, eye.z - FLOOD.z) < 95 && eye.y < 30;

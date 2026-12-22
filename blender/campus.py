@@ -83,7 +83,7 @@ for ln, off, d, n in ((M.parkway, -2.6, 0, 9), (M.parkway, 2.6, math.pi, 9), (M.
         t = random.uniform(.05, .82) * ln.length
         while ln is M.parkway and abs(t - ft) < 48: t = random.uniform(.05, .82) * ln.length
         a, b = ln.interpolate(t), ln.interpolate(t + 1); h = math.atan2(b.y - a.y, b.x - a.x)
-        put(random.choice(['sedan', 'suv', 'pickup']), a.x - math.sin(h) * off, a.y + math.cos(h) * off, G + .08, h + d, 1, random.choice(CAR))
+        put(('moving_' if ln is M.parkway else '') + random.choice(['sedan', 'suv', 'pickup']), a.x - math.sin(h) * off, a.y + math.cos(h) * off, G + .08, h + d, 1, random.choice(CAR))
 
 # spare road scenery
 wet = []
@@ -280,7 +280,7 @@ for t in (LIFT[0] - 9, LIFT[1] + 9):
 for i, t in enumerate(np.arange(40, 760, 46)):
     h = deck(t) + .08; s = 1 if i % 2 else -1
     if LIFT[0] - 14 < t < LIFT[1] + 14: continue
-    put(random.choice(['sedan', 'suv', 'pickup']), *bridge_at(t + random.uniform(-9, 9), 2.4 * s), h, rr + (0 if s > 0 else math.pi), 1, random.choice(CAR))
+    put('moving_' + random.choice(['sedan', 'suv', 'pickup']), *bridge_at(t + random.uniform(-9, 9), 2.4 * s), h, rr + (0 if s > 0 else math.pi), 1, random.choice(CAR))
 for t in np.arange(30, 900, 48):
     if LIFT[0] - 10 < t < LIFT[1] + 10: continue
     x, y = bridge_at(t, 5.6); h = deck(t); ax, ay = bridge_at(t, 3.2); rod('paint', (x, y, h), (x, y, h + 8.4), .1, 8, .06, (.6, .61, .62)); beam('paint', (x, y, h + 8.4), (ax, ay, h + 8.7), .08, .08, (.6, .61, .62)); box('paint', ax, ay, h + 8.6, .7, .3, .12, rr, (.5, .5, .5))
@@ -347,6 +347,10 @@ for _ in range(16):
 exec(open(os.path.join(os.path.dirname(__file__), 'harbor.py')).read())
 exec(open(os.path.join(os.path.dirname(__file__), 'nature.py')).read())
 exec(open(os.path.join(os.path.dirname(__file__), 'night.py')).read())
+# the road that src/traffic.ts drives: parkway, then bridge, one point every 6 m, and where cars wait for the drawbridge
+way = [(p.x, G + .08, -p.y) for p in (M.parkway.interpolate(t) for t in np.arange(0, M.parkway.length, 6))]
+way += [(bridge_at(t)[0], deck(t) + .08, -bridge_at(t)[1]) for t in np.arange((-M.parkway.length) % 6, M.blen, 6)]
+place['route'] = [[round(float(v), 2) for v in p] for p in way]; place['gates'] = [[round(M.parkway.length + LIFT[0] - 12, 1), round(M.parkway.length + LIFT[1] + 12, 1)]]
 json.dump(place, open(f'{OUT}/placements.json', 'w'), separators=(',', ':'))
 print({k: len(v) for k, v in place.items()})
 export(f'{OUT}/campus.glb', ORIGINS)

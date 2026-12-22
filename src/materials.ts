@@ -46,7 +46,7 @@ const lampPars = `
     float pool = g.r * smoothstep(9.0, 3.0, h) * (0.4 + 0.6 * max(0.0, up));
     float wash = g.g * (1.0 - 0.82 * abs(up)) * exp(-h * 0.055);
     float spill = g.b * exp(-h * 0.3) * (0.35 + 0.65 * max(0.0, up));
-    return eve * (pool * vec3(1.75, 1.28, 0.8) + wash * vec3(1.3, 1.02, 0.72) + spill * vec3(1.4, 0.92, 0.5));
+    return eve * (pool * vec3(1.75, 1.28, 0.8) + wash * vec3(0.86, 0.68, 0.48) + spill * vec3(1.4, 0.92, 0.5));
   }`;
 const lampUniforms = (shader: Shader) => Object.assign(shader.uniforms, { eve, glowMap: { value: shared('glow', false, false) }, glowArea: { value: REGION } });
 const lampAdd = (extra = '') => `#include <lights_fragment_end>
@@ -90,8 +90,8 @@ const looks: Record<string, Look> = {
   deck: { rough: 0.85, macro: 0.3 },
   frame: { rough: 0.42, metal: 0.55, tint: 0.2 },
   blind: { rough: 0.9, tint: 0.55, lit: 0.55 },
-  signwhite: { rough: 0.6, lit: 1.25 },
-  lampglow: { rough: 0.4, lit: 3.4 },
+  signwhite: { rough: 0.6, lit: 0.85 },
+  lampglow: { rough: 0.4, lit: 2.1 },
   line: { rough: 0.75, tint: 0.72 },
   yellow: { rough: 0.75 },
   court: { rough: 0.85, macro: 0.15 },
@@ -150,7 +150,7 @@ export function material(name: string): THREE.Material {
   } else if (name === 'puddle') made = puddle();
   else if (name === 'amber') made = new THREE.MeshStandardMaterial({ color: 0x6b3a05, emissive: 0xffa21a, emissiveIntensity: 1.4 });
   else if (name === 'clockface') made = new THREE.MeshStandardMaterial({ color: 0xf4efe2, roughness: 0.4 }),
-    weather(made as THREE.MeshStandardMaterial, { lit: 1.1 });
+    weather(made as THREE.MeshStandardMaterial, { lit: 0.6 });
   else if (name === 'redlamp') made = new THREE.MeshStandardMaterial({ color: 0x551008, emissive: 0xff2a12, emissiveIntensity: 1.6 });
   else if (name === 'frond' || name === 'reed') made = foliage(null, name === 'reed' ? 0x8a8a3e : 0x55702f, name === 'reed' ? 0.12 : 0.05);
   else {
@@ -193,12 +193,13 @@ function panes(glass: THREE.MeshStandardMaterial): void {
          vec3 indoors(vec3 n){
            vec3 t = normalize(vec3(n.z, 0.0, -n.x)), ray = normalize(vSpot - cameraPosition);
            vec3 dir = vec3(dot(ray, t), ray.y, max(0.06, -dot(ray, n))), size = vec3(5.4, 4.5, 6.5);
+           dir.xy = mix(vec2(-1.0), vec2(1.0), step(0.0, dir.xy)) * max(abs(dir.xy), 0.002); // a ray along a wall would never reach it
            vec2 at = vec2(dot(vSpot, t), vSpot.y - 1.78), room = floor(at / size.xy); vec3 o = vec3(at - room * size.xy, 0.0);
            vec2 key = room + floor(n.xz * 7.0 + 0.31) * 17.0; float a = dice(key), b = dice(key + 5.7);
            if (a > 0.74) return vec3(0.004, 0.005, 0.007);
-           vec3 reach = (step(0.0, dir) * size - o) / (dir + 1e-5); float s = min(reach.x, min(reach.y, reach.z)); vec3 hit = o + dir * s;
+           vec3 reach = (step(0.0, dir) * size - o) / dir; float s = clamp(min(reach.x, min(reach.y, reach.z)), 0.0, 120.0); vec3 hit = clamp(o + dir * s, vec3(0.0), size);
            float light;
-           if (s == reach.y) { vec2 c = abs(fract(hit.xz / vec2(1.8, 2.17)) - 0.5); light = dir.y > 0.0 ? 0.42 + 1.7 * smoothstep(0.24, 0.2, c.x) * smoothstep(0.33, 0.29, c.y) : 0.2; }
+           if (s == reach.y) { vec2 c = abs(fract(hit.xz / vec2(1.8, 2.17)) - 0.5); light = dir.y > 0.0 ? 0.36 + 0.95 * smoothstep(0.24, 0.2, c.x) * smoothstep(0.33, 0.29, c.y) : 0.2; }
            else { light = 0.34 + 0.07 * hit.y; float side = s == reach.z ? hit.x : hit.z; if (hit.y < 0.7 + 1.5 * dice(vec2(floor(side * 0.9), key.x))) light *= 0.45; }
            return light * (0.6 + 0.6 * b) * mix(vec3(1.0, 0.68, 0.36), vec3(0.95, 0.9, 0.8), step(0.8, b));
          }`)

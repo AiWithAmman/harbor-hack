@@ -1,6 +1,10 @@
 *{box-sizing:border-box;margin:0;padding:0}
 :root{--sea:7,21,34;--foam:#fff;--signal:#ffc045;--maroon:#6a0f1d}
-html{scrollbar-color:#ffffff66 #0a1826}
+html.own-bar{scrollbar-width:none}
+html.own-bar::-webkit-scrollbar{display:none}
+.bar{position:fixed;top:0;right:0;z-index:3;width:14px;touch-action:none}
+.bar::before{content:"";position:absolute;inset:0 4px;border-radius:3px;background:#ffffff4d;transition:background .15s}
+.bar:hover::before,.bar:active::before{background:#ffffffa6}
 body{background:rgb(var(--sea));color:var(--foam);font:450 17px/1.55 "Archivo Variable",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
 canvas{position:fixed;inset:0;width:100vw;height:100vh}
 a{color:inherit}
