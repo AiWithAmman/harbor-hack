@@ -13,7 +13,7 @@ export const stops: Stop[] = [
   {
     id: 'top',
     eye: [-330, 58, 290], look: [40, 8, -70], night: 0, hop: 16, axis: [-0.437, -0.8995],
-    html: `<h1>Harbor Hack</h1><p class="lead">Five hours to build software that helps our campus and our island.</p><p class="when">Friday night, 7 PM. Date to be announced<br>Texas A&amp;M University at Galveston</p><a class="btn" href="#join">Sign up</a>`,
+    html: `<h1>Harbor Hack</h1><p class="lead">Five hours to build software that helps our campus and our island.</p><p class="when">Friday night, 7 PM. Date to be announced<br>Texas A&amp;M University at Galveston</p>`,
   },
   {
     id: 'about',
