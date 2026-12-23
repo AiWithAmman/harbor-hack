@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { upright } from './content';
+import { crisp } from './crisp';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { float } from './nature';
 import { eve, material } from './materials';
@@ -129,6 +130,7 @@ function barge(maps: THREE.Texture[]): { group: THREE.Group; step: (time: number
   screen.position.set(0, 11.8, 0.42);
   group.add(screen);
   group.traverse((node) => node.layers.enable(1));
+  crisp(screen, true);
   // beside the ship in the opening view; a phone sees a narrower slice, so there it floats further left
   const rest = new THREE.Quaternion();
   let phone: boolean | undefined;

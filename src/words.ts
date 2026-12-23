@@ -2,11 +2,12 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { stops, upright } from './content';
 import { float } from './nature';
+import { crisp } from './crisp';
 import { eve, material } from './materials';
 
 /*
- * Every text of the site stands somewhere in the scene: floating letters, paint on the lawn, a road sign,
- * a banner on the ship, the clock tower (blender/campus.py), a scoreboard, a parking sign, a notice board and drones.
+ * Every text of the site stands somewhere in the scene: floating letters, the entrance wall, a road sign,
+ * containers on the pier, the clock tower (blender/campus.py), the scoreboard of the playing field, a parking sign, a notice board and drones.
  * The same words stay in content.ts for screen readers and for browsers without 3D. Change both together.
  */
 
@@ -85,7 +86,12 @@ class Frame {
     flat.setAttribute('color', new THREE.BufferAttribute(new Float32Array(flat.getAttribute('position').count * 3).map((_, i) => tint[i % 3] / 2), 3));
     (this.parts[look] ??= []).push(flat.applyMatrix4(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(turn[0], turn[1], turn[2])).setPosition(x, y, z)));
   }
-  box(w: number, h: number, d: number, x: number, y: number, z: number, tint: number[], look = 'paint'): void { this.put(new THREE.BoxGeometry(w, h, d), look, tint, x, y, z); }
+  box(w: number, h: number, d: number, x: number, y: number, z: number, tint: number[], look = 'paint'): void {
+    const shape = new THREE.BoxGeometry(w, h, d);
+    const uv = shape.getAttribute('uv');
+    for (let i = 0; i < 24; i++) uv.setXY(i, uv.getX(i) * (i < 8 ? d : w), uv.getY(i) * (i > 7 && i < 16 ? d : h)); // textures are measured in metres
+    this.put(shape, look, tint, x, y, z);
+  }
   rod(r: number, long: number, x: number, y: number, z: number, tint: number[], turn = [0, 0, 0], look = 'paint'): void { this.put(new THREE.CylinderGeometry(r, r, long, 12), look, tint, x, y, z, turn); }
   done(): void {
     for (const [look, shapes] of Object.entries(this.parts)) {
@@ -98,6 +104,7 @@ class Frame {
 
 const GREY = [0.3, 0.31, 0.32];
 const DARK = [0.06, 0.065, 0.07];
+const PIER = 3; // height of the pier deck beside the ship
 const WOOD = [0.42, 0.3, 0.2];
 
 /** A printed face. It is lit like everything else, plus lamps of its own after dark. */
@@ -107,15 +114,16 @@ function face(pen: Pen, w: number, h: number, day: number, dusk: number, rough =
   paper.onBeforeRender = () => { paper.emissiveIntensity = day + (dusk - day) * eve.value; };
   const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, h), paper);
   mesh.receiveShadow = true;
+  crisp(mesh);
   return mesh;
 }
 
-/** Spot seen from a stop: degrees to the left of where its camera looks, and metres away. */
+/** Spot seen from a stop: degrees to the left of where its camera looks, and metres away. The sign faces along the view, so its lines stay straight. */
 function seen(stop: string, left: number, away: number, phone: boolean): { x: number; z: number; turn: number } {
   const { eye, look, narrow } = stops.find(({ id }) => id === stop)!;
   const [from, to] = phone && narrow ? [narrow.eye, narrow.look] : [eye, look];
   const way = Math.atan2(-(to[2] - from[2]), to[0] - from[0]) + THREE.MathUtils.degToRad(left);
-  return { x: from[0] + Math.cos(way) * away, z: from[2] - Math.sin(way) * away, turn: way - Math.PI / 2 };
+  return { x: from[0] + Math.cos(way) * away, z: from[2] - Math.sin(way) * away, turn: way - THREE.MathUtils.degToRad(left * 0.75) - Math.PI / 2 };
 }
 
 interface Placed { group: THREE.Group; set: (phone: boolean) => void }
@@ -161,33 +169,48 @@ function title(letters: THREE.Object3D): Placed {
   letters.scale.setScalar(W / size.x);
   letters.position.set(0, H + 3.9, 0.2);
   group.add(board, letters);
-  return place(group, 'top', [13, 144, 1, -6], [0, 158]);
+  return place(group, 'top', [13, 144, 1, -2], [0, 158]);
 }
 
-/** Stadium paint on the grass, stretched so it reads from the camera. */
-function lawn(): Placed {
+/** Raised letters on a wall. They throw a small shadow and shine a little after dark. */
+function letters(pen: Pen, w: number, h: number, draw: (pen: Pen) => void, day: number, dusk: number): THREE.Mesh {
+  pen.save();
+  pen.shadowColor = 'rgba(20, 12, 8, 0.75)';
+  pen.shadowBlur = 2;
+  pen.shadowOffsetX = 3;
+  pen.shadowOffsetY = 3;
+  draw(pen);
+  pen.restore();
+  const mesh = face(pen, w, h, day, dusk, 0.5);
+  const paint = mesh.material as THREE.MeshStandardMaterial;
+  paint.transparent = true;
+  paint.depthWrite = false;
+  return mesh;
+}
+
+/** The stone entrance wall on the main lawn. */
+function entrance(): Placed {
   const group = new THREE.Group();
-  const W = 52, H = 27, LONG = 66;
-  const pen = sheet(W, H, 38);
-  write(pen, 0, 0.4, W, [
-    { text: 'OPEN TO', one: true, size: 7.4, weight: 800, wide: true, align: 'center' }, { text: 'EVERYONE', one: true, size: 7.4, weight: 800, wide: true, align: 'center', after: 0.7 },
-    { text: 'Teams of 3 or 4. Free to join.', one: true, size: 3.3, weight: 700, align: 'center' }, { text: 'Software only.', size: 3.3, weight: 700, align: 'center' },
-  ]);
-  const map = picture(pen);
-  const paint = new THREE.MeshStandardMaterial({ map, transparent: true, depthWrite: false, roughness: 0.95, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: 0.22, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
-  paint.onBeforeCompile = (shader) => {
-    shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vBlade;').replace('#include <uv_vertex>', `#include <uv_vertex>\nvBlade = uv * vec2(${W.toFixed(1)}, ${LONG.toFixed(1)});`);
-    shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', `#include <common>\nvarying vec2 vBlade; float speck(vec2 p){ return fract(sin(dot(floor(p), vec2(12.99, 78.23))) * 437.5); }`)
-      .replace('#include <map_fragment>', '#include <map_fragment>\nfloat worn = speck(vBlade * 5.0) * 0.5 + speck(vBlade * 1.7 + 9.0) * 0.25 + speck(vBlade * 13.0) * 0.25; diffuseColor.a *= smoothstep(0.08, 0.45, worn) * 0.92;');
-  };
-  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(W, LONG), paint);
-  mesh.rotation.x = -Math.PI / 2;
-  mesh.position.y = 1.86;
-  mesh.receiveShadow = true;
-  mesh.renderOrder = 1;
-  group.add(mesh);
-  return place(group, 'about', [6, 92], [0, 92]);
+  const frame = new Frame(group);
+  const W = 15, H = 5.4, STONE = [1, 0.97, 0.9], BRICK = [0.62, 0.5, 0.44];
+  frame.box(W + 3.4, 0.9, 2.3, 0, 0.45, 0, BRICK, 'redbrick');
+  frame.box(W + 3.7, 0.16, 2.6, 0, 0.98, 0, STONE, 'concrete');
+  frame.box(W, H, 1, 0, 1.06 + H / 2, 0, STONE, 'limestone');
+  frame.box(W + 0.4, 0.26, 1.4, 0, 1.19 + H, 0, STONE, 'concrete');
+  for (const x of [-W / 2 - 0.75, W / 2 + 0.75]) {
+    frame.box(1.6, H + 0.9, 1.6, x, 1.06 + (H + 0.9) / 2, 0, BRICK, 'redbrick');
+    frame.box(1.9, 0.26, 1.9, x, 2.09 + H, 0, STONE, 'concrete');
+  }
+  for (const x of [-5, 0, 5]) frame.box(0.5, 0.22, 0.32, x, 1.15, 0.95, DARK); // floodlights at the foot
+  frame.done();
+  const board = letters(sheet(W, H, 128), W, H, (pen) => write(pen, 0.7, 0.62, W - 1.4, [
+    { text: 'Open to everyone', one: true, size: 1.75, weight: 780, wide: true, align: 'center', color: '#5c0d1a', after: 0.35 },
+    { text: 'Teams of 3 or 4. Free to join.', one: true, size: 1.02, weight: 680, align: 'center', color: '#2b2422' },
+    { text: 'Software only.', size: 1.02, weight: 680, align: 'center', color: '#2b2422' },
+  ], H - 1), 0.03, 0.03);
+  board.position.set(0, 1.06 + H / 2, 0.52);
+  group.add(board);
+  return place(group, 'about', [-9, 27], [0, 31], 1.7);
 }
 
 /** A highway sign on pilings beside the channel. */
@@ -211,70 +234,96 @@ function road(): Placed {
   return place(group, 'build', [12, 45], [0, 36, 1, 0, -3.4]);
 }
 
-/** A cloth banner over the ship's rail. The camera of this stop is set to face it. */
-function banner(ship: THREE.Object3D): Placed {
-  const W = 38, H = 17.5;
-  const pen = sheet(W, H, 53);
-  pen.fillStyle = '#6a0f1d';
-  pen.fillRect(0, 0, W, H);
-  write(pen, 1.7, 1.05, W - 3, [{ text: 'The problems stay secret until 7 PM', size: 3.3, weight: 760, wide: true, after: 0.75 }, { text: 'You will see them at check-in, all at the same time. Each one is about real life on our campus and our island.', size: 1.86 }], H - 2);
-  const cloth = face(pen, W, H, 0.1, 0.62, 0.9);
-  const shape = new THREE.PlaneGeometry(W, H, 60, 16);
-  const at = shape.getAttribute('position');
-  for (let i = 0; i < at.count; i++) {
-    const x = at.getX(i), hang = 0.5 - at.getY(i) / H;
-    at.setZ(i, (Math.sin(x * 0.9) * 0.1 + Math.sin(x * 0.37 + 1) * 0.16) * hang);
-    at.setY(i, at.getY(i) - Math.abs(Math.sin((x / W) * Math.PI * 7)) * 0.16 * (1 - hang) ** 3);
-  }
-  shape.computeVertexNormals();
-  cloth.geometry = shape;
+/** Locked containers on the pier beside the ship, lettered like the ones of a shipping line. */
+function containers(): Placed {
   const group = new THREE.Group();
-  group.add(cloth);
-  ship.updateMatrixWorld(true);
-  const eye = ship.worldToLocal(new THREE.Vector3(-100, 5, 200));
-  const side = Math.sign(eye.z);
-  group.position.set(30, 14.6, side * 14.1);
-  group.rotation.y = side > 0 ? 0 : Math.PI;
-  ship.add(group);
-  return { group, set: () => {
-    ship.updateMatrixWorld(true);
-    const centre = group.getWorldPosition(new THREE.Vector3());
-    const out = new THREE.Vector3(0, 0, 1).transformDirection(group.matrixWorld);
-    const along = new THREE.Vector3(1, 0, 0).transformDirection(group.matrixWorld);
-    const stop = stops.find(({ id }) => id === 'problems')!;
-    const view = (away: number, aside: number, turn: number, y: number, up: number) => ({
-      eye: [centre.x + out.x * away + along.x * aside, y, centre.z + out.z * away + along.z * aside] as [number, number, number],
-      look: [centre.x + along.x * turn, centre.y + up, centre.z + along.z * turn] as [number, number, number],
-    });
-    Object.assign(stop, view(62, -16, 6, 11, 2), { narrow: view(68, -6, 0, 11, 1) });
-  } };
+  const frame = new Frame(group);
+  const L = 12.2, H = 2.75, D = 2.44;
+  const stack = (x: number, y: number, z: number, tint: number[], sign?: string, lines?: Line[], inset = 0.3) => {
+    const edge = tint.map((c) => c * 0.7);
+    frame.box(L - 0.2, H - 0.2, D - 0.2, x, y + H / 2, z, tint);
+    for (const a of [-1, 1]) {
+      for (const b of [-1, 1]) {
+        frame.box(0.16, H, 0.16, x + a * (L / 2 - 0.08), y + H / 2, z + b * (D / 2 - 0.08), edge);
+        for (const c of [0.07, H - 0.07]) frame.box(0.24, 0.14, 0.2, x + a * (L / 2 - 0.11), y + c, z + b * (D / 2 - 0.08), [0.2, 0.2, 0.2]);
+      }
+      for (const c of [0.08, H - 0.07]) frame.box(L, 0.14, 0.12, x, y + c, z + a * (D / 2 - 0.06), edge);
+    }
+    const w = L - 0.32, h = H - 0.28;
+    const pen = sheet(w, h, 128);
+    pen.fillStyle = sign ?? '#4a4f52';
+    pen.fillRect(0, 0, w, h);
+    if (lines) write(pen, 0.45, inset, w - 0.9, lines, h - inset * 1.4);
+    // years at sea: faded patches and rust that ran down from the top rail
+    for (let i = 0; i < 90; i++) {
+      const at = ((i * 0.618 + y * 0.37) % 1) * w, long = 0.2 + ((i * 0.377) % 1) * 1.5;
+      const run = pen.createLinearGradient(0, 0, 0, long);
+      run.addColorStop(0, `rgba(58, 26, 12, ${0.1 + 0.25 * ((i * 0.71) % 1)})`);
+      run.addColorStop(1, 'rgba(58, 26, 12, 0)');
+      pen.fillStyle = run;
+      pen.fillRect(at, 0, 0.02 + 0.07 * ((i * 0.29) % 1), long);
+    }
+    const side = face(pen, w, h, 0.12, 0.6, 0.62);
+    side.geometry = ribs(w, h);
+    side.position.set(x, y + H / 2, z + D / 2 - 0.07);
+    group.add(side);
+  };
+  const RED = [0.36, 0.035, 0.06], BLUE = [0.05, 0.12, 0.24];
+  for (const [x, tint, paint] of [[-12.6, [0.3, 0.31, 0.3], '#4a4f52'], [0, [0.36, 0.2, 0.07], '#70431c'], [12.7, BLUE, '#1b3a58']] as const) stack(x, 0, x * 0.004, [...tint], paint);
+  stack(12.8, H, 0, [0.3, 0.31, 0.3]);
+  stack(0, H, 0, BLUE, '#17324f', [{ text: 'You will see them at check-in, all at the same time. Each one is about real life on our campus and our island.', size: 0.56, weight: 640 }], 0.26);
+  stack(0, H * 2, 0.02, RED, '#6d1320', [{ text: 'secret until 7 PM', one: true, size: 1.5, weight: 780, wide: true }], 0.46);
+  stack(0, H * 3, -0.02, RED, '#6d1320', [{ text: 'The problems stay', one: true, size: 1.5, weight: 780, wide: true }], 0.46);
+  frame.done();
+  return place(group, 'problems', [8, 27], [0, 22.5], PIER);
 }
 
-/** Scoreboard on the quad. */
+/** The corrugated steel of a container wall. */
+function ribs(w: number, h: number): THREE.BufferGeometry {
+  const RIBS = 43, DEEP = 0.036;
+  const edge: [number, number][] = [];
+  for (let i = 0; i < RIBS; i++) for (const [at, z] of [[0, 0], [0.32, 0], [0.5, -DEEP], [0.82, -DEEP]]) edge.push([(i + at) / RIBS, z]);
+  edge.push([1, 0]);
+  const spots: number[] = [], uvs: number[] = [];
+  for (let i = 0; i < edge.length - 1; i++) {
+    const [[a, p], [b, q]] = [edge[i], edge[i + 1]];
+    for (const [u, z, v] of [[a, p, 0], [b, q, 0], [b, q, 1], [a, p, 0], [b, q, 1], [a, p, 1]]) { spots.push((u - 0.5) * w, (v - 0.5) * h, z); uvs.push(u, v); }
+  }
+  const shape = new THREE.BufferGeometry();
+  shape.setAttribute('position', new THREE.Float32BufferAttribute(spots, 3));
+  shape.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  shape.computeVertexNormals();
+  return shape;
+}
+
+/** The scoreboard at the end of the playing field. */
 function score(): Placed {
   const group = new THREE.Group();
   const frame = new Frame(group);
-  const W = 14, H = 10.8;
-  for (const x of [-5, 5]) frame.box(0.42, 12.6, 0.42, x, 7.6, -0.55, GREY);
-  frame.box(W + 0.5, H + 0.5, 0.7, 0, 8.6, -0.38, DARK);
-  for (const x of [-5, 0, 5]) { frame.rod(0.05, 1.3, x, 14.4, 0.3, GREY, [1, 0, 0]); frame.box(0.9, 0.12, 0.3, x, 14.7, 0.9, DARK); }
+  const W = 15, H = 9.8, UP = 2.4, MAROON = [0.34, 0.03, 0.06];
+  for (const x of [-5.2, 5.2]) { frame.box(0.45, UP + H, 0.45, x, (UP + H) / 2, -0.55, GREY); frame.box(1.1, 0.3, 1.1, x, 0.15, -0.55, [0.8, 0.8, 0.78], 'concrete'); }
+  frame.box(W + 0.5, H + 0.5, 0.6, 0, UP + H / 2, -0.33, MAROON);
+  frame.box(W + 0.9, 0.2, 1.1, 0, UP + H + 0.36, -0.2, MAROON);
   frame.done();
-  const pen = sheet(W, H, 132);
-  pen.fillStyle = '#0c0f12';
+  const pen = sheet(W, H, 124);
+  pen.fillStyle = '#4f0d19';
   pen.fillRect(0, 0, W, H);
-  let y = write(pen, 0.7, 0.55, W - 1.4, [{ text: 'What judges look for', one: true, size: 1.25, weight: 740, wide: true, after: 0.28 }]);
+  write(pen, 0.6, 0.42, W - 1.2, [{ text: 'What judges look for', one: true, size: 1.12, weight: 760, wide: true, align: 'center' }]);
+  let y = 1.95;
   for (const [what, points] of [['You understand the problem', '30'], ['It is useful and creative', '30'], ['The demo or prototype works', '20'], ['Your pitch and answers', '20']]) {
-    write(pen, 0.7, y + 0.12, 11, [{ text: what, size: 0.74 }]);
-    write(pen, W - 3, y, 2.3, [{ text: points, size: 0.98, weight: 760, color: '#ffb52e', align: 'right' }]);
-    y += 1.16;
-    pen.fillStyle = '#ffffff30';
-    pen.fillRect(0.7, y - 0.05, W - 1.4, 0.03);
+    write(pen, 0.75, y + 0.14, 11, [{ text: what, size: 0.76, weight: 640 }]);
+    pen.fillStyle = '#0b0b0c';
+    pen.beginPath(); pen.roundRect(W - 2.9, y - 0.02, 2.15, 1.04, 0.1); pen.fill();
+    write(pen, W - 2.9, y + 0.04, 2.15, [{ text: points, size: 0.95, weight: 780, color: '#ffb52e', align: 'center' }]);
+    y += 1.15;
   }
-  write(pen, 0.7, y + 0.3, W - 1.4, [{ text: 'Awards', size: 0.84, weight: 740, wide: true, color: '#ffb52e', after: 0.08 }, { text: 'Best Overall, Best Design and Best Beginner Team. A beginner team has at least half its members at their first hackathon.', size: 0.62 }], H - y - 0.75);
-  const board = face(pen, W, H, 0.4, 0.8);
-  board.position.set(0, 8.6, 0);
+  pen.fillStyle = '#0b0b0c';
+  pen.beginPath(); pen.roundRect(0.6, y + 0.12, W - 1.2, H - y - 0.55, 0.12); pen.fill();
+  write(pen, 0.95, y + 0.32, W - 1.9, [{ text: 'Awards: Best Overall, Best Design, Best Beginner Team', one: true, size: 0.62, weight: 700, color: '#ffb52e', after: 0.1 }, { text: 'A beginner team has at least half its members at their first hackathon.', size: 0.66 }], H - y - 0.8);
+  const board = face(pen, W, H, 0.3, 0.82);
+  board.position.set(0, UP + H / 2, 0);
   group.add(board);
-  return place(group, 'judging', [17, 21.5, 0.78, -4, 0.3], [0, 21.5, 0.87, 0, 0.3]);
+  return place(group, 'judging', [11, 25.5], [0, 26.5], 1.75);
 }
 
 /** A parking sign the size of a house, leaning back so it reads from the air. */
@@ -376,11 +425,11 @@ function drones(): { points: THREE.Points; step: (time: number, near: number, hi
       }`,
     fragmentShader: `varying float glow, warm; void main(){ float r = length(gl_PointCoord - 0.5) * 2.0;
       vec3 c = mix(vec3(0.86, 0.93, 1.0), vec3(1.0, 0.74, 0.34), warm);
-      gl_FragColor = vec4((c * exp(-r * r * 6.0) * 0.9 + mix(c, vec3(1.0), 0.45) * 1.5 * smoothstep(0.6, 0.2, r)) * glow * smoothstep(1.0, 0.7, r), 1.0); }`,
+      gl_FragColor = vec4((c * exp(-r * r * 6.0) * 0.9 + mix(c, vec3(1.0), 0.45) * 1.9 * smoothstep(0.6, 0.2, r)) * glow * smoothstep(1.0, 0.7, r), 1.0); }`,
   }));
   points.frustumCulled = false;
   points.renderOrder = 3;
-  points.layers.enable(1);
+  crisp(points);
   const { eye } = stops[stops.length - 1];
   points.position.set(122, 176, 72);
   points.rotation.y = Math.atan2(eye[0] - 122, eye[2] - 72);
@@ -393,11 +442,11 @@ function drones(): { points: THREE.Points; step: (time: number, near: number, hi
 }
 
 /** Puts all the words into the scene. The returned function moves what moves. */
-export async function showWords(scene: THREE.Scene, letters: THREE.Object3D, ship: THREE.Object3D): Promise<(time: number, at: number, high: number) => void> {
+export async function showWords(scene: THREE.Scene, letters: THREE.Object3D): Promise<(time: number, at: number, high: number) => void> {
   await Promise.all(['600', '750'].map((weight) => document.fonts.load(`${weight} 60px "Archivo Variable"`))).catch(() => undefined);
   const barge = title(letters);
-  const standing = [barge, lawn(), road(), score(), parking(), notice()];
-  const all = [...standing, banner(ship)];
+  const standing = [barge, entrance(), road(), score(), parking(), notice(), containers()];
+  const all = standing;
   for (const { group } of standing) scene.add(group);
   for (const { group } of [barge, all[2], all[5]]) group.traverse((node) => node.layers.enable(1)); // these stand in water, so it mirrors them
   const show = drones();
@@ -418,9 +467,6 @@ export async function showWords(scene: THREE.Scene, letters: THREE.Object3D, shi
     barge.group.visible = at < 1.4;
     all[2].group.visible = at < 3.2;
     all[4].group.visible = at > 5.2 && at < 7;
-    all[1].group.visible = at < 2;
-    all[3].group.visible = at > 4.35 && at < 6;
-    all[6].group.visible = at > 1.6 && at < 4;
     show.step(time, THREE.MathUtils.smoothstep(at, stops.length - 1.45, stops.length - 1.02), high);
   };
 }

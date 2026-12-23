@@ -8,6 +8,7 @@ import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { N8AOPass } from 'n8ao';
 import { mist } from './air';
+import { LAYER, crisp, deep, sharp } from './crisp';
 import { stops, upright } from './content';
 import { raiseFlags } from './flags';
 import { Traffic } from './traffic';
@@ -19,8 +20,8 @@ import { float } from './nature';
 import { Harbor } from './water';
 
 type Spot = [number, number, number, number, number, number, number, number]; // x, y, z, turn, scale, tint
-/** Trees left out because they would stand in front of the words on the lawn (x, z). */
-const CLEARED = [[65.6, -113.4], [61.9, -128.9], [47, -136.2]];
+/** Trees left out because they would stand in front of the entrance sign (x, z). */
+const CLEARED = [[47, -136.2]];
 
 interface Chunk { kind: string; mesh: THREE.InstancedMesh; near: THREE.BufferGeometry; light?: THREE.BufferGeometry; tiny?: THREE.BufferGeometry; swap: number; x: number; z: number; far: number }
 
@@ -29,6 +30,7 @@ const SWAP: Record<string, number> = { sedan: 70, suv: 70, pickup: 70, oak: 95, 
 
 const SUN = new THREE.Vector3(-0.9899, 0.1388, -0.0297); // 7 PM on April 2 in Galveston, and the sun in the HDRI
 const night = { value: 0 };
+const sharp_ = { value: 1 };
 const FLOOD = new THREE.Vector3(-208, 1.835, -234); // spare road scenery
 const FOG = 0.00044;
 const TINY = 160; // and beyond this the lightest one
@@ -105,7 +107,7 @@ function cityLights(): THREE.Points {
     vertexShader: 'uniform float high; varying vec3 c; void main(){ c = color; vec4 p = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * p; gl_PointSize = clamp(high * 4.2 / -p.z, 1.6, 7.0); }',
     fragmentShader: 'uniform float eve; varying vec3 c; void main(){ float r = length(gl_PointCoord - 0.5) * 2.0; gl_FragColor = vec4(c * eve * eve * 1.5 * smoothstep(1.0, 0.1, r), 1.0); }',
   }));
-  points.onBeforeRender = (renderer) => { (points.material as THREE.ShaderMaterial).uniforms.high.value = renderer.domElement.height; };
+  points.onBeforeRender = (renderer) => { (points.material as THREE.ShaderMaterial).uniforms.high.value = innerHeight * sharp_.value; };
   points.renderOrder = 2;
   points.layers.enable(1);
   return points;
@@ -167,7 +169,7 @@ export async function createWorld(canvas: HTMLCanvasElement, sections: HTMLEleme
   const small = Math.min(innerWidth, innerHeight) < 700 || matchMedia('(pointer: coarse)').matches;
   // the canvas is as tall as the screen with the phone's address bar hidden, so it never jumps when that bar slides away
   const high = () => canvas.clientHeight || innerHeight;
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, stencil: false, powerPreference: 'high-performance' });
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, stencil: false, powerPreference: 'high-performance' });
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 0.86;
   renderer.shadowMap.enabled = true;
@@ -206,6 +208,7 @@ export async function createWorld(canvas: HTMLCanvasElement, sections: HTMLEleme
   sun.shadow.radius = 1.6;
   const dome = new THREE.HemisphereLight(0x6f8fd6, 0x2c2a30, 0);
   scene.add(sun, sun.target, dome);
+  for (const lamp of [sun, dome]) lamp.layers.enable(LAYER);
 
   const dress = (group: THREE.Object3D, reflected: boolean) =>
     group.traverse((node) => {
@@ -216,6 +219,7 @@ export async function createWorld(canvas: HTMLCanvasElement, sections: HTMLEleme
       node.castShadow = !/terrain|puddle|guide|signblue|line|yellow|asphalt|parking|turf|court|paver|poolwater|glass|blind/.test(name);
       node.receiveShadow = true;
       if (reflected && !/guide|signblue|line|yellow|blind|frame|tower|parking|turf|court|paver/.test(name)) node.layers.enable(1);
+      if (/^(towertext|towertime|signwhite|signblue|guidewhite)$/.test(name)) crisp(node, name === 'signwhite');
     });
   dress(campus, true);
   dress(props, false);
@@ -277,7 +281,7 @@ export async function createWorld(canvas: HTMLCanvasElement, sections: HTMLEleme
   }));
   const rest = new Map([ship, tug, ...boats].map((node) => [node, node.quaternion.clone()]));
 
-  const words = await showWords(scene, part('title'), ship);
+  const words = await showWords(scene, part('title'));
 
   const camera = new THREE.PerspectiveCamera(42, 1, 0.8, 5000);
   const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: touch ? 4 : 0 }));
@@ -290,12 +294,17 @@ export async function createWorld(canvas: HTMLCanvasElement, sections: HTMLEleme
   composer.addPass(bloom);
   composer.addPass(new OutputPass());
 
+  const keepDepth = () => {
+    for (const target of [composer.renderTarget1, composer.renderTarget2]) { target.samples = 4; target.depthTexture = new THREE.DepthTexture(target.width, target.height); target.dispose(); }
+  };
+  if (touch) keepDepth();
+
   /** For a machine that stays slow at the lowest sharpness: leaves out the costliest effect and keeps the shade baked into the models. */
   let light = touch;
   const lighten = () => {
     light = true;
     composer.passes[0] = new RenderPass(scene, camera);
-    for (const target of [composer.renderTarget1, composer.renderTarget2]) { target.samples = 4; target.dispose(); }
+    keepDepth();
     shade.dispose?.();
   };
 
@@ -306,7 +315,8 @@ export async function createWorld(canvas: HTMLCanvasElement, sections: HTMLEleme
     const now = `${innerWidth} ${high()} ${sharpness}`;
     if (now === was) return;
     was = now;
-    renderer.setPixelRatio(sharpness);
+    sharp_.value = sharpness;
+    renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); // the words; the scene below them uses the sharpness
     composer.setPixelRatio(sharpness);
     renderer.setSize(innerWidth, high(), false);
     composer.setSize(innerWidth, high());
@@ -358,6 +368,10 @@ export async function createWorld(canvas: HTMLCanvasElement, sections: HTMLEleme
   const watcher = new ResizeObserver(measure);
   for (const section of sections) watcher.observe(section);
 
+  const aim = ({ eye: [x, y, z], look: [a, b, c] }: { eye: number[]; look: number[] }) => {
+    const reach = Math.hypot(a - x, c - z);
+    return { reach, yaw: Math.atan2(c - z, a - x), pitch: Math.atan2(b - y, reach) };
+  };
   const draw = (time: number, ease: number, pose?: { eye: number[]; look: number[]; shift: number; night?: number }) => {
     let i = 0;
     while (i < tops.length - 2 && scroll >= tops[i + 1]) i++;
@@ -366,8 +380,13 @@ export async function createWorld(canvas: HTMLCanvasElement, sections: HTMLEleme
     const k = THREE.MathUtils.smoothstep(part_, 0.06, 0.94);
     const view = (n: number) => (upright() && stops[n].narrow) || stops[n];
     eyeGoal.fromArray(view(i).eye).lerp(next.fromArray(view(i + 1).eye), k);
-    eyeGoal.y += Math.sin(k * Math.PI) * (stops[i].hop ?? 0); // rise over roofs between stops
-    lookGoal.fromArray(view(i).look).lerp(next.fromArray(view(i + 1).look), k);
+    // turn sideways like a drone pilot would, never by looking straight down
+    const [from, to] = [aim(view(i)), aim(view(i + 1))];
+    const swing = Math.sin(k * Math.PI);
+    const yaw = from.yaw + Math.atan2(Math.sin(to.yaw - from.yaw), Math.cos(to.yaw - from.yaw)) * k;
+    const reach = lerp(from.reach, to.reach, k) + 110 * swing;
+    lookGoal.set(Math.cos(yaw) * reach, Math.tan(lerp(from.pitch, to.pitch, k)) * reach, Math.sin(yaw) * reach).add(eyeGoal);
+    eyeGoal.y += swing * (stops[i].hop ?? 0); // rise over roofs between stops
     hour = pose?.night ?? lerp(hour, lerp(stops[i].night, stops[i + 1].night, k), ease);
     setHour(hour);
     eye.lerp(eyeGoal, ease);
@@ -393,7 +412,7 @@ export async function createWorld(canvas: HTMLCanvasElement, sections: HTMLEleme
     ticks = time;
     const closed = raised > 0.001 || opening(time) > 0 || opening(time + 10) > 0;
     signal.emissiveIntensity = closed && (still || time % 1.2 < 0.7) ? 2.4 : 0;
-    traffic.step(still ? 0 : gap, closed, renderer.domElement.height);
+    traffic.step(still ? 0 : gap, closed, high() * sharpness);
     const want = traffic.onSpan ? 0 : opening(time);
     raised = raised < 0 ? want : raised + THREE.MathUtils.clamp(want - raised, -0.25 * gap, 0.25 * gap);
     leaf.quaternion.setFromAxisAngle(leafAxis, raised * 1.05);
@@ -433,9 +452,30 @@ export async function createWorld(canvas: HTMLCanvasElement, sections: HTMLEleme
       water.reflect(renderer, scene, camera, nearRoad ? FLOOD.y : 0, flood);
       for (const chunk of kept) chunk.mesh.visible = true;
     } // shadows must first be drawn from the main camera
+    const { depthTexture } = light ? composer.readBuffer : shade.beautyRenderTarget;
     composer.render();
+    // the words, at the full resolution of the screen
+    deep.deepMap.value = depthTexture;
+    deep.deepInfo.value.set(1 / renderer.domElement.width, 1 / renderer.domElement.height, 1);
+    deep.deepRange.value.set(camera.near, camera.far);
+    renderer.autoClear = false;
+    renderer.setRenderTarget(null);
+    renderer.clearDepth();
+    camera.layers.set(LAYER);
+    renderer.render(scene, camera);
+    camera.layers.set(0);
+    renderer.autoClear = true;
+    deep.deepMap.value = null;
+    deep.deepInfo.value.z = 0;
   };
 
+  // graphics drivers need many seconds for all the material code on a first visit: they do it in the background,
+  // while the textures download and the page stays usable
+  renderer.setRenderTarget(composer.renderTarget1);
+  const compiled = renderer.compileAsync(scene, camera);
+  renderer.setRenderTarget(null);
+  await Promise.all([compiled, ...sharp.map((node) => renderer.compileAsync(node, camera, scene))]);
+  if (preview) Object.assign(window, { early: renderer.info.programs!.map((program) => program.cacheKey) });
   await texturesReady();
   renderer.shadowMap.needsUpdate = true;
   draw(12, 1); // draws the shadows once and uploads every texture before the page is shown
@@ -444,10 +484,10 @@ export async function createWorld(canvas: HTMLCanvasElement, sections: HTMLEleme
     return;
   }
   // visit every stop now, so nothing has to load in the middle of a scroll
-  for (const stop of stops) draw(12, 1, { ...stop, shift: 0 });
+  const frame = () => new Promise<number>(requestAnimationFrame);
+  for (const stop of stops) { draw(12, 1, { ...stop, shift: 0 }); await frame(); }
 
   // settle on a resolution this machine can keep smooth, while the loading text still shows
-  const frame = () => new Promise<number>(requestAnimationFrame);
   scroll = scrollY;
   const until = performance.now() + 2000; // never hold the loading screen for long
   for (let round = 0; round < 5 && !still && performance.now() < until; round++) {

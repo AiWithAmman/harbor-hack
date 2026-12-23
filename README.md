@@ -9,7 +9,7 @@ Website for Harbor Hack at TAMUG: a realistic 3D Texas A&M Galveston campus on P
 GitHub Pages serves the `docs` folder.
 
 - Text and camera stops: `src/content.ts`
-- The same text on signs, lawn, ship and drones: `src/words.ts` (on the clock tower: `blender/campus.py`). Change it in both places; after changing the opening view, also remake the stills `src/opening-*.webp`
+- The same text on the signs, the entrance wall, the containers and the drones: `src/words.ts`, drawn at full screen resolution by `src/crisp.ts` (on the clock tower: `blender/campus.py`). Change it in both places; after changing the opening view, also remake the stills `src/opening-*.webp`
 - Lighting, shadows, tour and motion: `src/world.ts`
 - Smooth scrolling: `src/scroll.ts`
 - Wind, waves and floating: `src/nature.ts`

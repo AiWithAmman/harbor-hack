@@ -11,19 +11,15 @@ export const mist = { color: new THREE.Color(), sun: new THREE.Vector3(0, 1, 0),
 export const mistGLSL = `
   struct Mist { vec3 color; vec3 sun; vec3 glow; float thick; float time; };
   uniform Mist mist;
-  // walks through the layer in four steps: thick at the ground, thin above, with banks that drift downwind
+  // looks at the layer in four places at once: thick at the ground, thin above, with banks that drift downwind
   vec3 throughMist(vec3 color, vec3 spot) {
-    const float TOP = 24.0;
-    vec3 ray = spot - cameraPosition; float from = 0.0, to = 1.0;
-    if (mist.thick <= 0.0 || cameraPosition.y < 0.0 || (cameraPosition.y > TOP && spot.y > TOP)) return color;
-    if (cameraPosition.y > TOP) from = (TOP - cameraPosition.y) / ray.y; else if (spot.y > TOP) to = (TOP - cameraPosition.y) / ray.y;
-    float far = length(ray), sum = 0.0;
-    for (int i = 0; i < 4; i++) {
-      vec3 q = cameraPosition + ray * mix(from, to, (float(i) + 0.5) * 0.25); vec2 w = q.xz - vec2(1.6, -0.36) * mist.time;
-      float bank = 0.5 + 0.28 * sin(w.x * 0.031 + 1.7 * sin(w.y * 0.021)) + 0.22 * sin(w.y * 0.057 + 1.3 * sin(w.x * 0.043) + q.y * 0.2);
-      sum += exp(-max(q.y, 0.0) / 6.5) * bank;
-    }
-    float amount = min(0.55, 1.0 - exp(-mist.thick * sum * 0.25 * (to - from) * min(far, 600.0)));
+    vec3 ray = spot - cameraPosition; float far = length(ray), rise = abs(ray.y) < 0.01 ? 0.01 : ray.y, top = clamp((24.0 - cameraPosition.y) / rise, 0.0, 1.0);
+    vec2 part = cameraPosition.y > 24.0 ? vec2(spot.y > 24.0 ? 1.0 : top, 1.0) : vec2(0.0, spot.y > 24.0 ? top : 1.0);
+    vec4 k = mix(vec4(part.x), vec4(part.y), vec4(0.125, 0.375, 0.625, 0.875)), y = cameraPosition.y + ray.y * k;
+    vec4 u = cameraPosition.x + ray.x * k - 1.6 * mist.time, w = cameraPosition.z + ray.z * k + 0.36 * mist.time;
+    vec4 bank = 0.5 + 0.28 * sin(u * 0.031 + 1.7 * sin(w * 0.021)) + 0.22 * sin(w * 0.057 + 1.3 * sin(u * 0.043) + y * 0.2);
+    float sum = dot(exp(-max(y, 0.0) / 6.5) * bank, vec4(0.25));
+    float amount = min(0.55, 1.0 - exp(-mist.thick * sum * (part.y - part.x) * min(far, 600.0))) * step(0.0, cameraPosition.y);
     return mix(color, mist.color + mist.glow * pow(max(0.0, dot(ray / far, mist.sun)), 5.0), amount);
   }`;
 

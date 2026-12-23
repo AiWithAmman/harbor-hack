@@ -18,7 +18,7 @@ export const stops: Stop[] = [
   },
   {
     id: 'about',
-    eye: [104, 27, -58], look: [-92, 9, -236], night: 0.1, hop: 46,
+    eye: [-88, 5.6, 22], look: [-28, 7.6, -68], night: 0.1, hop: 46,
     html: `<h2>Open to everyone</h2><p>Teams of 3 or 4. Free to join. Software only.</p>`,
   },
   {
@@ -28,7 +28,7 @@ export const stops: Stop[] = [
   },
   {
     id: 'problems',
-    eye: [-196, 13, 176], look: [-62, 14, 118], night: 0.42, hop: 24,
+    eye: [-27, 9.5, 82], look: [-33.5, 9.8, 110], night: 0.42, hop: 24,
     html: `<h2>The problems stay secret until 7 PM</h2><p>You will see them at check-in, all at the same time. Each one is about real life on our campus and our island.</p>`,
   },
   {
@@ -39,7 +39,7 @@ export const stops: Stop[] = [
   },
   {
     id: 'judging',
-    eye: [-27, 5.8, -197], look: [-84, 9.6, -208], night: 0.85, hop: 34,
+    eye: [160, 6, -174], look: [156, 7.4, -214], night: 0.85, hop: 34,
     html: `<h2>What judges look for</h2><table><tr><td>You understand the problem</td><td>30</td></tr><tr><td>It is useful and creative</td><td>30</td></tr><tr><td>The demo or prototype works</td><td>20</td></tr><tr><td>Your pitch and answers</td><td>20</td></tr></table><h3>Awards</h3><p>Best Overall, Best Design and Best Beginner Team. A beginner team has at least half its members at their first hackathon.</p>`,
   },
   {
