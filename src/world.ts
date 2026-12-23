@@ -3,12 +3,14 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { HDRLoader } from 'three/examples/jsm/loaders/HDRLoader.js';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
+import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { N8AOPass } from 'n8ao';
 import { mist } from './air';
 import { LAYER, crisp, deep, sharp } from './crisp';
+import { INK, REVEAL, reachAt } from './reveal';
 import { stops, upright } from './content';
 import { raiseFlags } from './flags';
 import { Traffic } from './traffic';
@@ -30,6 +32,7 @@ const SWAP: Record<string, number> = { sedan: 70, suv: 70, pickup: 70, oak: 95, 
 
 const SUN = new THREE.Vector3(-0.9899, 0.1388, -0.0297); // 7 PM on April 2 in Galveston, and the sun in the HDRI
 const night = { value: 0 };
+const FILES = 62; // how many files the loaders fetch, for the progress shown while loading
 const sharp_ = { value: 1 };
 const FLOOD = new THREE.Vector3(-208, 1.835, -234); // spare road scenery
 const FOG = 0.00044;
@@ -161,7 +164,8 @@ function plant(kind: string, spots: Spot[], source: THREE.Object3D, light: THREE
   }
 }
 
-export async function createWorld(canvas: HTMLCanvasElement, sections: HTMLElement[]): Promise<void> {
+export async function createWorld(canvas: HTMLCanvasElement, sections: HTMLElement[], report: (share: number) => void): Promise<(start: number) => void> {
+  THREE.DefaultLoadingManager.onProgress = (_url, loaded) => report(0.05 + 0.5 * Math.min(1, loaded / FILES));
   const query = new URLSearchParams(location.search);
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const preview = query.has('preview');
@@ -267,6 +271,7 @@ export async function createWorld(canvas: HTMLCanvasElement, sections: HTMLEleme
   const highwater = part('highwater');
   highwater.visible = false; // spare scenery, not used in the tour
   const guide = part('guide');
+  for (const mesh of [...guide.children]) if (/signblue|guidewhite/.test(((mesh as THREE.Mesh).material as THREE.Material).name)) mesh.removeFromParent(); // src/words.ts puts up the signs
   const parking = stops.findIndex((stop) => stop.id === 'parking');
   const ship = part('ship');
   const tug = part('tug');
@@ -293,6 +298,19 @@ export async function createWorld(canvas: HTMLCanvasElement, sections: HTMLEleme
   const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.16, 0.6, 1.0);
   composer.addPass(bloom);
   composer.addPass(new OutputPass());
+
+  /** The last pass of the first seconds: the picture spreads outward from the camera over the dark blue of the line drawing. */
+  const waveMap = { value: null as THREE.Texture | null };
+  const wave = new ShaderPass(new THREE.ShaderMaterial({
+    uniforms: { tDiffuse: { value: null }, deepMap: waveMap, range: deep.deepRange, reach: { value: 0 }, lens: { value: new THREE.Vector2() }, ink: { value: new THREE.Vector3(...INK).divideScalar(255) } },
+    vertexShader: 'varying vec2 at; void main(){ at = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: `uniform sampler2D tDiffuse, deepMap; uniform vec2 range, lens; uniform vec3 ink; uniform float reach; varying vec2 at;
+      void main(){ float z = range.x * range.y / (range.y - texture2D(deepMap, at).r * (range.y - range.x)), far = z * length(vec3((at * 2.0 - 1.0) * lens, 1.0));
+        float in_ = 1.0 - smoothstep(reach * 0.84, reach, far), rim = exp(-pow((far - reach * 0.95) / (reach * 0.05), 2.0)) * step(z, range.y * 0.9);
+        gl_FragColor = vec4(mix(ink, texture2D(tDiffuse, at).rgb, in_) + rim * vec3(0.2, 0.5, 0.62), 1.0); }`,
+  }));
+  let begun = 0;
+  let held = -1; // a fixed moment of the wave, for test pictures
 
   const keepDepth = () => {
     for (const target of [composer.renderTarget1, composer.renderTarget2]) { target.samples = 4; target.depthTexture = new THREE.DepthTexture(target.width, target.height); target.dispose(); }
@@ -442,7 +460,8 @@ export async function createWorld(canvas: HTMLCanvasElement, sections: HTMLEleme
       if (shape) chunk.mesh.geometry = shape;
     }
     sponsor(time, i + k);
-    words(time, i + k, renderer.domElement.height);
+    camera.updateMatrixWorld();
+    words(time, i + k, renderer.domElement.height, camera);
     water.material.uniforms.time.value = time;
     frame_ = (frame_ + 1) % 2;
     if (!renderer.shadowMap.needsUpdate && (preview || frame_ === 0)) { // every other frame is enough for a rippled mirror
@@ -453,6 +472,14 @@ export async function createWorld(canvas: HTMLCanvasElement, sections: HTMLEleme
       for (const chunk of kept) chunk.mesh.visible = true;
     } // shadows must first be drawn from the main camera
     const { depthTexture } = light ? composer.readBuffer : shade.beautyRenderTarget;
+    if (begun) {
+      const share = held >= 0 ? held : (performance.timeOrigin + performance.now() - begun) / REVEAL;
+      deep.deepReach.value = wave.uniforms.reach.value = reachAt(Math.max(0, share));
+      wave.uniforms.lens.value.set(Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * camera.aspect, Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)));
+      waveMap.value = depthTexture;
+      deep.deepRange.value.set(camera.near, camera.far);
+      if (share >= 1) { composer.removePass(wave); begun = deep.deepReach.value = 0; }
+    }
     composer.render();
     // the words, at the full resolution of the screen
     deep.deepMap.value = depthTexture;
@@ -476,16 +503,20 @@ export async function createWorld(canvas: HTMLCanvasElement, sections: HTMLEleme
   renderer.setRenderTarget(null);
   await Promise.all([compiled, ...sharp.map((node) => renderer.compileAsync(node, camera, scene))]);
   if (preview) Object.assign(window, { early: renderer.info.programs!.map((program) => program.cacheKey) });
+  report(0.7);
   await texturesReady();
+  report(0.8);
+  await new Promise(requestAnimationFrame);
   renderer.shadowMap.needsUpdate = true;
   draw(12, 1); // draws the shadows once and uploads every texture before the page is shown
   if (preview) {
-    Object.assign(window, { shot: (...all: Parameters<typeof draw>) => { measure(); scroll = scrollY; draw(...all); }, stops, renderer, shade, lighten });
-    return;
+    const reveal = (share: number) => { held = share; if (share < 0) { begun = deep.deepReach.value = 0; composer.removePass(wave); } else if (!begun) { composer.addPass(wave); begun = 1; } };
+    Object.assign(window, { reveal, shot: (...all: Parameters<typeof draw>) => { measure(); scroll = scrollY; draw(...all); }, stops, renderer, shade, lighten });
+    return new Promise(() => undefined);
   }
   // visit every stop now, so nothing has to load in the middle of a scroll
   const frame = () => new Promise<number>(requestAnimationFrame);
-  for (const stop of stops) { draw(12, 1, { ...stop, shift: 0 }); await frame(); }
+  for (const [n, stop] of stops.entries()) { draw(12, 1, { ...stop, shift: 0 }); report(0.86 + (0.12 * n) / stops.length); await frame(); }
 
   // settle on a resolution this machine can keep smooth, while the loading text still shows
   scroll = scrollY;
@@ -517,4 +548,5 @@ export async function createWorld(canvas: HTMLCanvasElement, sections: HTMLEleme
     }
     draw(still ? 12 : ms / 1000, still ? 1 : 1 - Math.exp(-gap / 90));
   });
+  return (start) => { composer.addPass(wave); begun = start; };
 }

@@ -44,8 +44,8 @@ export const stops: Stop[] = [
   },
   {
     id: 'parking',
-    eye: [-292, 100, -14], look: [-56, 0, -204], night: 1, hop: 14,
-    narrow: { eye: [-345, 122, 58], look: [-150, 0, -128] },
+    eye: [-292, 100, -14], look: [-56, 30, -204], night: 1, hop: 14,
+    narrow: { eye: [-345, 122, 58], look: [-150, 74, -128] },
     html: `<h2>Two free places to park</h2><p><b>Lot 1</b> is beside the Academic Complex. Cross the Pelican Island bridge, take the first right into campus and it is on your left.</p><p><b>Lot 2</b> is between the student center and the library. Use it if Lot 1 is full.</p><div class="actions"><a class="btn" href="https://www.google.com/maps/dir/?api=1&destination=29.315820,-94.819767" target="_blank" rel="noopener">Directions to Lot 1</a><a class="btn" href="https://www.google.com/maps/dir/?api=1&destination=29.315706,-94.817196" target="_blank" rel="noopener">Directions to Lot 2</a></div>`,
   },
   {

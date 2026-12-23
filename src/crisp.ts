@@ -7,7 +7,7 @@ import * as THREE from 'three';
  */
 
 export const LAYER = 2;
-export const deep = { deepMap: { value: null as THREE.Texture | null }, deepInfo: { value: new THREE.Vector3(1, 1, 0) }, deepRange: { value: new THREE.Vector2(1, 1000) } };
+export const deep = { deepMap: { value: null as THREE.Texture | null }, deepInfo: { value: new THREE.Vector3(1, 1, 0) }, deepReach: { value: 0 }, deepRange: { value: new THREE.Vector2(1, 1000) } };
 export const sharp: THREE.Object3D[] = [];
 const done = new WeakSet<THREE.Material>();
 
@@ -24,9 +24,10 @@ export function crisp(node: THREE.Mesh | THREE.Points, mirrored = false): void {
   paper.onBeforeCompile = (shader, renderer) => {
     before.call(paper, shader, renderer);
     Object.assign(shader.uniforms, deep);
-    shader.fragmentShader = shader.fragmentShader.replace(/void main\(\)\s*\{/, `uniform sampler2D deepMap; uniform vec3 deepInfo; uniform vec2 deepRange;
+    shader.fragmentShader = shader.fragmentShader.replace(/void main\(\)\s*\{/, `uniform sampler2D deepMap; uniform vec3 deepInfo; uniform vec2 deepRange; uniform float deepReach;
       float metres(float z){ return deepRange.x * deepRange.y / (deepRange.y - z * (deepRange.y - deepRange.x)); }
       void main() {
-        if (deepInfo.z > 0.5 && metres(texture2D(deepMap, gl_FragCoord.xy * deepInfo.xy).r) < metres(gl_FragCoord.z) * 0.985 - 0.2) discard;`);
+        if (deepInfo.z > 0.5 && metres(texture2D(deepMap, gl_FragCoord.xy * deepInfo.xy).r) < metres(gl_FragCoord.z) * 0.985 - 0.2) discard;
+        if (deepInfo.z > 0.5 && deepReach > 0.0 && metres(gl_FragCoord.z) > deepReach * 0.93) discard;`);
   };
 }

@@ -1,7 +1,8 @@
 import '@fontsource-variable/archivo/wdth.css';
 import 'lenis/dist/lenis.css';
 import './style.css';
-import { footer, stops } from './content';
+import { footer, stops, upright } from './content';
+import { REVEAL } from './reveal';
 import { startScroll } from './scroll';
 
 const main = document.querySelector('main')!;
@@ -18,22 +19,62 @@ main.lastElementChild!.append(foot);
 
 startScroll([...main.querySelectorAll<HTMLElement>('.panel')]);
 
-// The words and the still picture are on screen first; the 3D code and models arrive behind them.
-const still = document.querySelector<HTMLElement>('#still')!;
-// the opening has its words in the picture; below it, plain page text needs a shade until the 3D scene takes over
-addEventListener('scroll', () => document.documentElement.classList.toggle('plain', scrollY > innerHeight * 0.4), { passive: true });
+// The harbor draws itself in lines while the 3D files arrive, then the real one fills in along them.
+const root = document.documentElement;
+const sketch = document.querySelector<HTMLCanvasElement>('#sketch')!;
+const count = document.querySelector<HTMLElement>('#count')!;
+const note = document.querySelector<HTMLElement>('#loading')!;
+const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const artist = 'transferControlToOffscreen' in sketch ? new Worker(new URL('./sketch.worker.ts', import.meta.url), { type: 'module' }) : undefined;
+const frame = () => ({ w: sketch.clientWidth, h: sketch.clientHeight, dpr: Math.min(devicePixelRatio, 2), slim: upright() });
+const hears = (word: string, most: number) => new Promise<void>((resolve) => { // never waits longer than this for the drawing
+  artist?.addEventListener('message', ({ data }) => { if (data === word) resolve(); });
+  setTimeout(resolve, artist ? most : 0);
+});
+if (artist) {
+  const paper = sketch.transferControlToOffscreen();
+  artist.postMessage({ canvas: paper, calm, ...frame() }, [paper]);
+}
+const reframe = () => artist?.postMessage(frame());
+addEventListener('resize', reframe);
+const progress = (share: number) => {
+  artist?.postMessage({ progress: share });
+  count.querySelector('b')!.textContent = `${Math.round(share * 100)}%`;
+};
+// plain page text needs a shade until the 3D scene takes over
+const deepIn = () => scrollY > innerHeight * 0.4;
+addEventListener('scroll', () => root.classList.toggle('plain', root.classList.contains('failed') || deepIn()), { passive: true });
 const canvas = document.querySelector<HTMLCanvasElement>('#c')!;
 import('./world')
-  .then(({ createWorld }) => createWorld(canvas, [...main.querySelectorAll('section')]))
-  .then(() => {
-    document.querySelector('#loading')!.remove();
-    document.documentElement.classList.add('tower');
-    still.classList.add('gone');
-    setTimeout(() => still.remove(), 1300);
+  .then(({ createWorld }) => createWorld(canvas, [...main.querySelectorAll('section')], progress))
+  .then(async (reveal) => {
+    const drawn = hears('drawn', 4000);
+    progress(1);
+    await drawn;
+    removeEventListener('resize', reframe);
+    note.remove();
+    if (artist && !calm && scrollY < innerHeight * 0.1) {
+      const start = performance.timeOrigin + performance.now() + 60;
+      const over = hears('over', REVEAL + 1500);
+      reveal(start);
+      sketch.classList.add('open');
+      artist.postMessage({ start });
+      addEventListener('scroll', () => scrollY > innerHeight * 0.1 && sketch.classList.add('gone'), { passive: true });
+      await new Promise((resolve) => setTimeout(resolve, 500));
+      root.classList.add('tower');
+      await over;
+    } else {
+      root.classList.add('tower');
+      sketch.classList.add('gone');
+      await new Promise((resolve) => setTimeout(resolve, 900));
+    }
+    artist?.terminate();
+    sketch.remove();
+    count.remove();
   })
   .catch((error) => {
     console.error(error);
-    const note = document.querySelector<HTMLElement>('#loading')!;
-    note.hidden = false;
+    artist?.postMessage({ progress: 1 });
+    root.classList.add('failed', 'plain');
     note.textContent = 'The 3D harbor could not load. All the event details are still here.';
   });

@@ -326,35 +326,68 @@ function score(): Placed {
   return place(group, 'judging', [11, 25.5], [0, 26.5], 1.75);
 }
 
-/** A parking sign the size of a house, leaning back so it reads from the air. */
-function parking(): Placed {
-  const group = new THREE.Group();
-  const lean = new THREE.Group();
-  const frame = new Frame(lean);
-  const W = 62, H = 34;
-  frame.box(W + 1.2, H + 1.2, 0.9, 0, H / 2, -0.6, GREY);
-  for (const x of [-22, 0, 22]) frame.rod(0.6, 26, x, H / 2 - 9, -10.5, GREY, [0.75, 0, 0]);
-  frame.done();
-  const pen = sheet(W, H, 32);
-  pen.fillStyle = '#fff';
-  pen.fillRect(0, 0, W, H);
-  pen.fillStyle = '#0a4fc4';
-  pen.beginPath(); pen.roundRect(0.6, 0.6, W - 1.2, H - 1.2, 1.6); pen.fill();
-  write(pen, 3, 2.4, W - 5, [{ text: 'Two free places to park', one: true, size: 5.2, weight: 740, wide: true, after: 1.2 }]);
-  const lot = (y: number, sign: string, text: string) => {
+const LOTS = [
+  { x: -148, z: -207, name: 'P1', text: 'Beside the Academic Complex. Cross the Pelican Island bridge, take the first right into campus and it is on your left.', high: 21.2 },
+  { x: 101, z: -237, name: 'P2', text: 'Between the student center and the library. Use it if Lot 1 is full.', high: 18.8 },
+];
+
+/** A sign on a pole over each free lot, always square to the camera. The links of the page lie on their buttons. */
+function lots(scene: THREE.Scene): (at: number, camera: THREE.PerspectiveCamera, phone: boolean) => void {
+  const W = 40, KEY = { x: 1.8, w: 16.4, h: 3.9 };
+  const links = [...document.querySelectorAll<HTMLElement>('#parking .actions a')];
+  const signs = LOTS.map(({ name, text, high: H }) => {
+    const y = H - 5.4;
+    const pen = sheet(W, H, 28);
+    pen.fillStyle = '#fff';
+    pen.beginPath(); pen.roundRect(0, 0, W, H, 1.5); pen.fill();
+    pen.fillStyle = '#0a4fc4';
+    pen.beginPath(); pen.roundRect(0.45, 0.45, W - 0.9, H - 0.9, 1.15); pen.fill();
     pen.fillStyle = '#ffc045';
-    pen.beginPath(); pen.roundRect(3, y, 8.4, 6, 1); pen.fill();
-    write(pen, 3, y + 0.75, 8.4, [{ text: sign, size: 4.4, weight: 800, color: '#0a2a66', align: 'center' }]);
-    return write(pen, 13.6, y - 0.2, W - 16, [{ text, size: 2.9 }]);
+    pen.beginPath(); pen.roundRect(1.8, 1.7, 6.6, 4.5, 0.8); pen.fill();
+    write(pen, 1.8, 2.15, 6.6, [{ text: name, size: 3.5, weight: 800, color: '#0a2a66', align: 'center' }]);
+    write(pen, 9.8, 2.1, W - 11.4, [{ text: 'Free parking', one: true, size: 3.6, weight: 760, wide: true }]);
+    write(pen, 1.8, 7.3, W - 3.2, [{ text, size: 2.12, weight: 620 }], y - 7.3);
+    pen.fillStyle = '#6a0f1d';
+    pen.beginPath(); pen.roundRect(KEY.x, y, KEY.w, KEY.h, 0.7); pen.fill();
+    write(pen, KEY.x, y + 0.72, KEY.w, [{ text: 'Get directions', size: 2.1, weight: 700, align: 'center' }]);
+    const board = face(pen, W, H, 0.3, 0.92);
+    const paper = board.material as THREE.MeshStandardMaterial;
+    paper.transparent = true; // for the round corners
+    paper.fog = false;
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 1, 10).translate(0, 0.5, 0), new THREE.MeshStandardMaterial({ color: 0xcfd6dc, emissive: 0x8f9aa5, emissiveIntensity: 0.5, roughness: 0.5 }));
+    scene.add(board, pole);
+    return { board, pole };
+  });
+  const right = new THREE.Vector3(), up = new THREE.Vector3(), corner = new THREE.Vector3();
+  return (at, camera, phone) => {
+    const grown = THREE.MathUtils.smoothstep(at, 5.45, 5.92) * (1 - THREE.MathUtils.smoothstep(at, 6.12, 6.5));
+    signs.forEach(({ board, pole }, i) => {
+      board.visible = pole.visible = grown > 0.01;
+      links[i].style.visibility = grown > 0.9 ? '' : 'hidden';
+      if (!board.visible) return;
+      const lot = LOTS[i], H = lot.high;
+      right.setFromMatrixColumn(camera.matrixWorld, 0);
+      up.setFromMatrixColumn(camera.matrixWorld, 1);
+      const foot = corner.set(lot.x, 1.8, lot.z).clone();
+      const deep = foot.clone().sub(camera.position).dot(camera.getWorldDirection(new THREE.Vector3()));
+      const view = 2 * deep * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)); // metres from top to bottom of the picture there
+      const size = Math.min((view * camera.aspect * (phone ? 0.8 : 0.285)) / W, (view * 0.36) / 20.4);
+      const rise = view * (phone ? [0.035, 0.17][i] : [0.05, 0.075][i]) * grown;
+      board.scale.setScalar(size * grown);
+      board.quaternion.copy(camera.quaternion);
+      const aside = phone ? [0.38, -0.38][i] * W * size : 0;
+      board.position.copy(foot).setY(foot.y + rise).addScaledVector(up, (H / 2) * size * grown).addScaledVector(right, aside);
+      pole.position.copy(foot);
+      pole.scale.set(view * 0.004, rise + 1, view * 0.004);
+      if (grown <= 0.9) return;
+      const spot = (x: number, y: number) => {
+        corner.copy(board.position).addScaledVector(right, (x - W / 2) * size * grown).addScaledVector(up, (H / 2 - y) * size * grown).project(camera);
+        return [(corner.x * 0.5 + 0.5) * innerWidth, (0.5 - corner.y * 0.5) * (document.querySelector('canvas')!.clientHeight || innerHeight)];
+      };
+      const [x0, y0] = spot(KEY.x, H - 5.4), [x1, y1] = spot(KEY.x + KEY.w, H - 5.4 + KEY.h);
+      Object.assign(links[i].style, { transform: `translate(${x0.toFixed(1)}px,${y0.toFixed(1)}px)`, width: `${(x1 - x0).toFixed(1)}px`, height: `${(y1 - y0).toFixed(1)}px` });
+    });
   };
-  const next = lot(9.4, 'P1', 'Beside the Academic Complex. Cross the Pelican Island bridge, take the first right into campus and it is on your left.');
-  lot(next + 1, 'P2', 'Between the student center and the library. Use it if Lot 1 is full.');
-  const board = face(pen, W, H, 0.3, 0.85);
-  board.position.set(0, H / 2, 0);
-  lean.add(board);
-  lean.rotation.x = -0.5;
-  group.add(lean);
-  return place(group, 'parking', [17, 146, 1, 0, 9], [0, 112, 1.32, 0, 9]);
 }
 
 const QUESTIONS = [
@@ -442,13 +475,14 @@ function drones(): { points: THREE.Points; step: (time: number, near: number, hi
 }
 
 /** Puts all the words into the scene. The returned function moves what moves. */
-export async function showWords(scene: THREE.Scene, letters: THREE.Object3D): Promise<(time: number, at: number, high: number) => void> {
+export async function showWords(scene: THREE.Scene, letters: THREE.Object3D): Promise<(time: number, at: number, high: number, camera: THREE.PerspectiveCamera) => void> {
   await Promise.all(['600', '750'].map((weight) => document.fonts.load(`${weight} 60px "Archivo Variable"`))).catch(() => undefined);
   const barge = title(letters);
-  const standing = [barge, entrance(), road(), score(), parking(), notice(), containers()];
+  const standing = [barge, entrance(), road(), score(), notice(), containers()];
   const all = standing;
   for (const { group } of standing) scene.add(group);
-  for (const { group } of [barge, all[2], all[5]]) group.traverse((node) => node.layers.enable(1)); // these stand in water, so it mirrors them
+  for (const { group } of [barge, all[2], all[4]]) group.traverse((node) => node.layers.enable(1)); // these stand in water, so it mirrors them
+  const park = lots(scene);
   const show = drones();
   scene.add(show.points);
   const rest = new THREE.Quaternion();
@@ -460,13 +494,13 @@ export async function showWords(scene: THREE.Scene, letters: THREE.Object3D): Pr
     rest.copy(barge.group.quaternion);
   };
   arrange();
-  return (time, at, high) => {
+  return (time, at, high, camera) => {
     arrange();
     float(barge.group, rest, time, 0.3, 0.1);
     // on a phone the camera later flies through these spots
     barge.group.visible = at < 1.4;
     all[2].group.visible = at < 3.2;
-    all[4].group.visible = at > 5.2 && at < 7;
+    park(at, camera, phone!);
     show.step(time, THREE.MathUtils.smoothstep(at, stops.length - 1.45, stops.length - 1.02), high);
   };
 }

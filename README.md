@@ -9,13 +9,13 @@ Website for Harbor Hack at TAMUG: a realistic 3D Texas A&M Galveston campus on P
 GitHub Pages serves the `docs` folder.
 
 - Text and camera stops: `src/content.ts`
-- The same text on the signs, the entrance wall, the containers and the drones: `src/words.ts`, drawn at full screen resolution by `src/crisp.ts` (on the clock tower: `blender/campus.py`). Change it in both places; after changing the opening view, also remake the stills `src/opening-*.webp`
+- The same text on the signs, the entrance wall, the containers and the drones: `src/words.ts`, drawn at full screen resolution by `src/crisp.ts` (on the clock tower: `blender/campus.py`). Change it in both places
 - Lighting, shadows, tour and motion: `src/world.ts`
 - Smooth scrolling: `src/scroll.ts`
 - Wind, waves and floating: `src/nature.ts`
 - Moving cars and the drawbridge gates: `src/traffic.ts`
 - Sponsors: add a name and an optional logo in `src/sponsors.ts` (logo files in `public/logos`); the screen beside the ship shows them, and an invitation when there are none
-- Stills shown while the 3D loads: `src/opening-*.webp`, made by `tools/still.py` (run it again when the opening view changes)
+- Loading scene: glowing outlines drawn by `src/sketch.worker.ts`, then the wave in `src/world.ts` (timing in `src/reveal.ts`). After changing the opening view run `python3 tools/lines.py` and build again
 - Low mist, rim light and the light rippling water throws: `src/air.ts`
 - Time of day: `night` on each stop in `src/content.ts` (0 sunset, 1 night); lamps and light map: `blender/night.py`
 - Flags: `src/flags.ts`

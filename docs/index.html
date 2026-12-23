@@ -6,18 +6,15 @@
 <title>Harbor Hack 2027 | Texas A&amp;M Galveston</title>
 <link rel="icon" href="data:,">
 <meta name="description" content="A 5-hour software hackathon at Texas A&amp;M University at Galveston.">
-<style>#still{background:#33485a url(data:image/webp;base64,UklGRm4AAABXRUJQVlA4IGIAAACQBACdASokAA8APt1epU2opaOiNUgBEBuJZQC3uChq7EqD8FGOVdZPf3gLu6gA/lRNClIjWboN88DBZOaVKmmYvqGZbJnFRF7yGgIpmHEz88zXtvK/77v54K7DHczIaQzgAA==) 50%/cover}@media (aspect-ratio<=9/10){#still{background-image:url(data:image/webp;base64,UklGRmgAAABXRUJQVlA4IFwAAABwBACdASoUABYAPuVepk2pJSOiN/VYASAciWMAsOwQ79ipK0YA6mWobSfnwAD3pDa05+yoFx5LEHocxpHLhY4gweMOHmfVO2b5ColNBccYimM9d6ct8BQQy91sAA==)}}</style>
-  <script type="module" crossorigin src="./assets/index-CEJsppUV.js"></script>
-  <link rel="stylesheet" crossorigin href="./assets/index-ClnsC7Mu.css">
+<style>html{background:#07182b}#sketch{background:#07182b;width:100vw;height:100lvh;transition:opacity .8s;position:fixed;inset:0}#sketch.open{background:0 0}#sketch.gone{opacity:0}#count{text-align:right;color:#cfeefa;justify-content:flex-end;align-items:flex-end;gap:34px;font:600 15px/1.45 Archivo Variable,system-ui,sans-serif;transition:opacity .5s;display:flex;position:fixed;inset:auto 5vw max(24px,4vh)}#count b{font-variant-numeric:tabular-nums;color:#ffc045;font-size:clamp(30px,3.4vw,52px);font-weight:740;font-stretch:125%;line-height:1}.failed #sketch{opacity:.3}.tower #count,.plain #count,.failed #count{opacity:0}@media (width<=800px){#count{text-align:left;white-space:nowrap;justify-content:space-between;gap:12px;font-size:14px;left:18px;right:18px}}</style>
+  <script type="module" crossorigin src="./assets/index-CCUb84LJ.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-D5Z4jm8p.css">
 </head>
 <body>
 <canvas id="c" aria-hidden="true"></canvas>
-<picture id="still" aria-hidden="true">
-<source media="(max-aspect-ratio:9/10)" srcset="./assets/opening-tall-DJ9r57n9.webp">
-<source media="(max-aspect-ratio:17/10)" srcset="./assets/opening-square-DzrGdFlh.webp">
-<img src="./assets/opening-wide-IkJcwYtI.webp" alt="" fetchpriority="high" decoding="async">
-</picture>
-<p id="loading" role="status" hidden></p>
+<canvas id="sketch" aria-hidden="true"></canvas>
+<div id="count" aria-hidden="true"><span>Friday night, 7 PM<br>Texas A&amp;M University at Galveston</span><b>0%</b></div>
+<p id="loading" role="status">Loading the 3D harbor</p>
 <nav><a href="#top">Harbor Hack</a><div><a href="#problems">Problems</a><a href="#schedule">Schedule</a><a href="#parking">Parking</a><a href="#faq">FAQ</a><a class="btn" href="#join">Sign up</a></div></nav>
 <main></main>
 </body>
