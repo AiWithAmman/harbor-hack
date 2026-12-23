@@ -25,7 +25,7 @@ const SWAP: Record<string, number> = { sedan: 70, suv: 70, pickup: 70, oak: 95, 
 const SUN = new THREE.Vector3(-0.9899, 0.1388, -0.0297); // 7 PM on April 2 in Galveston, and the sun in the HDRI
 const night = { value: 0 };
 const FLOOD = new THREE.Vector3(-208, 1.835, -234); // spare road scenery
-const FOG = 0.00036;
+const FOG = 0.00044;
 const TINY = 210; // and beyond this the lightest one
 const REACH: Record<string, number> = { reed: 95, shrub: 330, bottle: 120, crate: 120, tyre: 120, jerrycan: 120, bench: 260, picnic: 260, rock_a: 330, rock_b: 330 };
 

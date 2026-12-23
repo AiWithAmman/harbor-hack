@@ -47,10 +47,16 @@ export class Harbor extends THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial
           vec3 n = normalize(vec3(slope.x * strength + lean.x, 1.0, slope.y * strength + lean.y));
           vec3 flat_ = normalize(vec3(n.x, n.y * (1.0 + range * 0.0012), n.z));
           float fres = 0.02 + 0.98 * pow(1.0 - max(0.0, dot(flat_, v)), 5.0); fres = min(fres, 0.82);
-          vec2 shot = vShot.xy / vShot.w; vec2 off = vec2(n.x, n.z) * vec2(0.22, 0.42) * min(1.0, 14.0 / sqrt(range + 20.0));
-          vec3 mirrored = textureLod(reflection, clamp(shot + off, 0.001, 0.999), 0.6).rgb;
+          vec2 shot = vShot.xy / vShot.w; // big waves bend the reflection; ripples too small to see smear it, mostly up and down, as on real water
+          vec2 bend = (w1.xy * 0.55 + w2.xy * 0.34) * strength + lean; vec2 off = bend * vec2(0.16, 0.36) * min(1.0, 14.0 / sqrt(range + 20.0));
+          float smear = (0.012 + 0.03 * strength) * (0.6 + 0.8 * w3.z), soft = 1.5 + 1.1 * smoothstep(60.0, 500.0, range);
+          vec3 mirrored = textureLod(reflection, clamp(shot + off, 0.001, 0.999), soft).rgb * 0.3
+            + textureLod(reflection, clamp(shot + off + vec2(0.002, smear), 0.001, 0.999), soft).rgb * 0.24
+            + textureLod(reflection, clamp(shot + off - vec2(0.002, smear), 0.001, 0.999), soft).rgb * 0.24
+            + textureLod(reflection, clamp(shot + off + vec2(-0.003, smear * 2.1), 0.001, 0.999), soft + 0.6).rgb * 0.22;
+          mirrored = mix(vec3(dot(mirrored, vec3(0.3, 0.6, 0.1))), mirrored, 0.8);
           float crest = (w1.z - 0.5) * 0.6 + (w2.z - 0.5) * 0.4 + sea.z * 0.9;
-          vec3 deep = mix(vec3(0.028, 0.072, 0.082), vec3(0.052, 0.118, 0.112), clamp(0.5 + crest * 1.6 + (gust - 0.5) * 0.7, 0.0, 1.0));
+          vec3 deep = mix(vec3(0.044, 0.071, 0.064), vec3(0.08, 0.116, 0.094), clamp(0.5 + crest * 1.6 + (gust - 0.5) * 0.7, 0.0, 1.0));
           vec3 shoal = vec3(0.21, 0.205, 0.135); vec3 body = mix(shoal, deep, smoothstep(0.0, 0.5, depth));
           body *= 0.8 * daylight;
           vec3 h = normalize(sun + v); float glint = pow(max(0.0, dot(n, h)), 420.0) * 9.0 + pow(max(0.0, dot(n, h)), 60.0) * 0.12;

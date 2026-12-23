@@ -64,11 +64,27 @@ function addBar(): void {
   place();
 }
 
+const menu = document.querySelector<HTMLElement>('body>nav')!;
+const known: HTMLElement[][] = [];
+const touched: boolean[] = [];
+const lines = (i: number) => (known[i] ??= [...panels[i].querySelectorAll<HTMLElement>('h1,h2,h3,p,tr,details,.actions')].filter((line) => !line.parentElement!.closest('details')));
+function clear(i: number): void {
+  if (!touched[i]) return;
+  touched[i] = false;
+  for (const line of lines(i)) line.style.opacity = '';
+}
+
 function fade(): void {
   const boxes = panels.map((panel) => panel.getBoundingClientRect());
   boxes.forEach((box, i) => {
     const seen = clamp((box.bottom - 60) / 170) * clamp((innerHeight - box.top) / Math.min(190, box.height));
     const value = seen.toFixed(2);
     if (panels[i].style.opacity !== value) panels[i].style.opacity = value;
+    if (box.bottom < 0 || box.top > 160) return clear(i);
+    // each line fades out just before it would run into the menu
+    const edge = menu.offsetHeight - 52;
+    const tops = lines(i).map((line) => line.getBoundingClientRect().top);
+    lines(i).forEach((line, n) => { line.style.opacity = clamp((tops[n] - edge) / 38).toFixed(2); });
+    touched[i] = true;
   });
 }

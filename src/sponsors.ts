@@ -1,6 +1,7 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { float } from './nature';
-import { eve } from './materials';
+import { eve, material } from './materials';
 
 interface Sponsor {
   name: string;
@@ -57,23 +58,55 @@ function sheet(w: number, h: number): CanvasRenderingContext2D {
 /** A work barge in the channel that carries a lit screen. */
 function barge(maps: THREE.Texture[]): { group: THREE.Group; step: (time: number, stop: number) => void } {
   const group = new THREE.Group();
-  const steel = new THREE.MeshStandardMaterial({ color: 0x15181c, roughness: 0.6, metalness: 0.3 });
-  const deck = new THREE.MeshStandardMaterial({ color: 0x4a4238, roughness: 0.9 });
-  const add = (w: number, h: number, d: number, x: number, y: number, z: number, material: THREE.Material) => {
-    const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), material);
-    mesh.position.set(x, y, z);
+  // the same worn steel as the ships: vertex tints at half strength, texture scaled in metres
+  const tinted = (shape: THREE.BufferGeometry, tint: number[], metres = 1) => {
+    const count = shape.getAttribute('position').count;
+    shape.setAttribute('color', new THREE.BufferAttribute(new Float32Array(count * 3).map((_, i) => tint[i % 3] / 2), 3));
+    const uv = shape.getAttribute('uv');
+    for (let i = 0; i < count; i++) uv.setXY(i, uv.getX(i) * metres, uv.getY(i) * metres);
+    return shape;
+  };
+  const parts: Record<string, THREE.BufferGeometry[]> = {};
+  const put = (shape: THREE.BufferGeometry, look: string, x: number, y: number, z: number, turn = [0, 0, 0]) => {
+    const at = new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(turn[0], turn[1], turn[2])).setPosition(x, y, z);
+    (parts[look] ??= []).push((shape.index ? shape.toNonIndexed() : shape).applyMatrix4(at));
+  };
+  const box = (w: number, h: number, d: number, x: number, y: number, z: number, tint: number[], look = 'paint') => put(tinted(new THREE.BoxGeometry(w, h, d), tint, 4), look, x, y, z);
+  const rod = (r: number, long: number, x: number, y: number, z: number, tint: number[], turn = [0, 0, 0]) => put(tinted(new THREE.CylinderGeometry(r, r, long, 8), tint), 'paint', x, y, z, turn);
+  const GREY = [0.2, 0.215, 0.23], DARK = [0.05, 0.055, 0.06], RUST = [0.2, 0.12, 0.08], SAFETY = [0.8, 0.45, 0.04];
+
+  // pontoon with raked ends, a rubbing strake and a worn deck
+  const side = new THREE.Shape([[-23.5, 1.6], [23.5, 1.6], [23.5, 0.7], [20.5, -1.2], [-20.5, -1.2], [-23.5, 0.7]].map(([x, y]) => new THREE.Vector2(x, y)));
+  put(tinted(new THREE.ExtrudeGeometry(side, { depth: 13, bevelEnabled: false }).translate(0, 0, -6.5), [0.13, 0.15, 0.17]), 'hull', 0, 0, 0);
+  box(47.2, 0.28, 0.24, 0, 1.38, 6.6, RUST);
+  box(46.4, 0.06, 12.4, 0, 1.63, 0, [0.21, 0.2, 0.185], 'deck');
+  // old tyres as fenders
+  for (let x = -20; x <= 20; x += 4) put(tinted(new THREE.TorusGeometry(0.62, 0.23, 8, 18), [0.022, 0.022, 0.024]), 'paint', x + Math.sin(x * 3) * 0.35, 0.72 + Math.sin(x * 7) * 0.09, 6.78);
+  // railings along the back and the ends, bollards at the corners
+  for (let x = -22.6; x <= 22.7; x += 2.26) rod(0.035, 1.1, x, 2.2, -6.2, SAFETY);
+  for (const y of [2.2, 2.74]) rod(0.03, 45.2, 0, y, -6.2, SAFETY, [0, 0, Math.PI / 2]);
+  for (const x of [-22.6, 22.6]) {
+    for (let z = -6.2; z <= 6.3; z += 2.5) rod(0.035, 1.1, x, 2.2, z, SAFETY);
+    for (const y of [2.2, 2.74]) rod(0.03, 12.4, x, y, 0, SAFETY, [Math.PI / 2, 0, 0]);
+    for (const z of [-4.6, 5.4]) { rod(0.2, 0.7, x * 0.93, 1.95, z, DARK); rod(0.29, 0.1, x * 0.93, 2.32, z, DARK); }
+  }
+  // generator, control cabin, fuel drums and a coil of cable
+  box(4.2, 1.9, 1.7, -15.6, 2.7, 4.2, [0.55, 0.54, 0.5]); box(3.2, 1.1, 0.06, -15.6, 2.75, 5.07, DARK); rod(0.09, 0.9, -17, 4, 4.2, DARK);
+  box(2.4, 2.4, 2, 17.6, 2.9, 4, [0.6, 0.6, 0.57]); box(1.1, 0.7, 0.05, 17.4, 3.3, 5.02, DARK);
+  for (const [x, z] of [[-11.6, 4.4], [-10.8, 4.7], [-11.1, 3.7]]) rod(0.3, 0.9, x, 2.1, z, [0.05, 0.12, 0.3]);
+  for (let i = 0; i < 3; i++) put(tinted(new THREE.TorusGeometry(0.62 - i * 0.06, 0.07, 6, 20), DARK), 'paint', 12.6, 1.74 + i * 0.13, 4.6, [Math.PI / 2, 0, 0]);
+  // the wall itself: legs, a thin cabinet edge, and a scaffold with braces behind
+  box(43, 16.9, 0.55, 0, 11.75, 0.12, [0.09, 0.095, 0.1]);
+  for (let x = -20; x <= 20; x += 5) {
+    box(0.32, 18.4, 0.32, x, 10.8, -0.5, GREY); box(0.24, 14.5, 0.24, x, 8.8, -3.4, GREY);
+    for (let y = 3; y < 15; y += 4) { const brace = Math.hypot(2.9, 4); rod(0.06, brace, x, y + 1.6, -1.95, GREY, [Math.atan2(2.9, 4), 0, 0]); }
+    box(0.5, 2, 0.5, x, 2.6, 0.1, GREY);
+  }
+  for (const y of [7, 11, 15]) box(40.4, 0.14, 0.14, 0, y, -3.4, GREY);
+  for (const [look, shapes] of Object.entries(parts)) { // one mesh per material keeps it cheap to draw
+    const mesh = new THREE.Mesh(mergeGeometries(shapes), material(look));
     mesh.castShadow = mesh.receiveShadow = true;
     group.add(mesh);
-  };
-  add(46, 2.2, 13, 0, 0.5, 0, steel);
-  add(45.4, 0.1, 12.4, 0, 1.63, 0, deck);
-  add(43.2, 17.2, 0.9, 0, 11.8, 0, steel);
-  for (const x of [-18, -6, 6, 18]) {
-    add(0.5, 3, 0.5, x, 3, 0, steel);
-    const brace = new THREE.Mesh(new THREE.BoxGeometry(0.35, 15, 0.35), steel);
-    brace.position.set(x, 8, -3.3);
-    brace.rotation.x = 0.42;
-    group.add(brace);
   }
   const face = new THREE.ShaderMaterial({
     uniforms: { a: { value: maps[0] }, b: { value: maps[0] }, share: { value: 0 }, eve },
@@ -82,23 +115,33 @@ function barge(maps: THREE.Texture[]): { group: THREE.Group; step: (time: number
       void main(){ vec2 cell = fract(at * vec2(336.0, 128.0)) - 0.5; float fine = clamp(1.0 - fwidth(at.x) * 336.0 * 1.4, 0.0, 1.0);
         vec3 c = mix(texture2D(a, at), texture2D(b, at), smoothstep(at.x - 0.08, at.x + 0.08, share * 1.16 - 0.08)).rgb;
         c *= mix(1.0, 1.5 * smoothstep(0.5, 0.3, length(cell)), fine);
+        // made of one-metre cabinets, each a touch different, with hairline gaps; the unlit parts still catch the sky
+        vec2 unit = at * vec2(42.0, 16.0), id = floor(unit), gap = abs(fract(unit) - 0.5); float near = clamp(1.0 - fwidth(unit.x) * 3.0, 0.0, 1.0);
+        c *= 0.95 + 0.08 * fract(sin(dot(id, vec2(12.99, 78.23))) * 437.5); c *= 1.0 - 0.35 * near * step(0.485, max(gap.x, gap.y));
+        c += mix(vec3(0.017, 0.02, 0.026), vec3(0.03, 0.028, 0.027), at.y) * (1.0 - eve * 0.8);
         gl_FragColor = vec4(c * mix(0.85, 1.15, eve), 1.0);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }`,
   });
   const screen = new THREE.Mesh(new THREE.PlaneGeometry(42, 16), face);
-  screen.position.set(0, 11.8, 0.47);
+  screen.position.set(0, 11.8, 0.42);
   group.add(screen);
   group.traverse((node) => node.layers.enable(1));
   // beside the ship in the opening view; a phone sees a narrower slice, so there it floats further left
-  const angle = THREE.MathUtils.degToRad(innerWidth < 800 ? 33.5 : 21.5);
-  const away = innerWidth < 800 ? 128 : 178;
-  group.position.set(-330 + Math.cos(angle) * away, 0, 290 - Math.sin(angle) * away);
-  group.rotation.y = angle - Math.PI / 2;
-  const rest = group.quaternion.clone();
+  const rest = new THREE.Quaternion();
+  let phone: boolean | undefined;
+  const moor = () => { // again whenever the window changes between the two layouts
+    if (phone === innerWidth < 800) return;
+    phone = innerWidth < 800;
+    const angle = THREE.MathUtils.degToRad(phone ? 33.5 : 21.5);
+    const away = phone ? 128 : 178;
+    group.position.set(-330 + Math.cos(angle) * away, 0, 290 - Math.sin(angle) * away);
+    rest.setFromAxisAngle(new THREE.Vector3(0, 1, 0), angle - Math.PI / 2);
+  };
   const step = (time: number, stop: number) => {
     group.visible = innerWidth >= 800 || stop < 1.5; // on a phone the later stops fly through this spot
+    moor();
     float(group, rest, time, 0.45, 0.22);
     const turn = time / 7;
     const at = Math.floor(turn);

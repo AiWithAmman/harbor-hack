@@ -70,6 +70,7 @@ interface Look {
   macro?: number; // large-scale weathering
   tint?: number;
   env?: number;
+  stain?: number; // rust and dirt that has run down the surface
 }
 
 const looks: Record<string, Look> = {
@@ -86,8 +87,8 @@ const looks: Record<string, Look> = {
   wood: { set: 'wood', metres: 2, macro: 0.25, tint: 1.1 },
   roofgravel: { set: 'roof', metres: 3.5, macro: 0.35, tint: 0.8 },
   palmtrunk: { set: 'palmbark', metres: 1.2, tint: 0.8 },
-  paint: { set: 'metal', metres: 5, normal: 0.12, rough: 0.62, macro: 0.05 },
-  hull: { set: 'metal', metres: 9, normal: 0.55, rough: 0.55, macro: 0.3 },
+  paint: { set: 'metal', metres: 5, normal: 0.16, rough: 0.68, macro: 0.09, stain: 0.2 },
+  hull: { set: 'metal', metres: 9, normal: 0.6, rough: 0.78, macro: 0.38, stain: 0.44 },
   deck: { rough: 0.85, macro: 0.3 },
   frame: { rough: 0.42, metal: 0.55, tint: 0.2 },
   blind: { rough: 0.9, tint: 0.55, lit: 0.55 },
@@ -108,7 +109,7 @@ type Shader = Parameters<THREE.Material['onBeforeCompile']>[0];
 
 /** Adds world-space weathering and facade joints so repeats never show. */
 function weather(material: THREE.MeshStandardMaterial, look: Look): void {
-  material.customProgramCacheKey = () => `weather${look.panel}${look.macro}${look.lit}`; // each look needs its own shader
+  material.customProgramCacheKey = () => `weather${look.panel}${look.macro}${look.lit}${look.stain}`; // each look needs its own shader
   material.onBeforeCompile = (shader: Shader) => {
     shader.uniforms.grain = { value: noise() };
     lampUniforms(shader);
@@ -123,6 +124,14 @@ function weather(material: THREE.MeshStandardMaterial, look: Look): void {
          diffuseColor.rgb *= 1.0 - 0.6 * max(seam.x, seam.y);
          diffuseColor.rgb *= 0.94 + 0.1 * fract(sin(dot(floor(cell), vec2(12.99, 78.23))) * 437.5);`
       : '';
+    const stains = look.stain
+      ? `float along = dot(vSpot.xz, vec2(0.81, -0.59)), across = dot(vSpot.xz, vec2(0.59, 0.81));
+         float run = texture2D(grain, vec2(along * 0.21 + across * 0.13, vSpot.y * 0.012)).r * 0.65 + texture2D(grain, vec2(along * 0.83 + across * 0.4, vSpot.y * 0.03)).r * 0.35;
+         float patch_ = texture2D(grain, vec2(along * 0.017, vSpot.y * 0.05 + across * 0.02)).r;
+         float stain = smoothstep(0.5, 0.74, run) * smoothstep(0.3, 0.66, patch_) * ${look.stain.toFixed(2)};
+         diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(0.17, 0.075, 0.035), diffuseColor.rgb * vec3(0.62, 0.52, 0.42), step(0.5, diffuseColor.g)), stain);
+         ${look.stain > 0.4 ? 'float tide = smoothstep(2.3, 0.5, vSpot.y + (run - 0.5) * 1.4); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.1, 0.1, 0.07), tide * 0.5); diffuseColor.rgb += 0.045 * smoothstep(0.55, 0.8, patch_ * 0.6 + run * 0.4);' : ''}`
+      : '';
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>\nuniform sampler2D grain; varying vec3 vSpot; varying vec2 vMetres; ${lampPars}`)
       .replace('#include <lights_fragment_end>', lampAdd(look.lit ? `totalEmissiveRadiance += diffuseColor.rgb * vec3(1.0, 0.8, 0.54) * eve * ${look.lit.toFixed(2)};` : ''))
@@ -131,7 +140,8 @@ function weather(material: THREE.MeshStandardMaterial, look: Look): void {
         `#include <color_fragment>
          float g1 = texture2D(grain, vSpot.xz * 0.011 + vSpot.y * 0.017).r; float g2 = texture2D(grain, vec2(vSpot.x + vSpot.z, vSpot.y) * vec2(0.09, 0.045) + vSpot.xz * 0.06).r;
          diffuseColor.rgb *= 1.0 + ${(look.macro ?? 0).toFixed(2)} * ((g1 - 0.5) * 1.5 + (g2 - 0.5) * 1.3);
-         ${joints}`,
+         ${joints}
+         ${stains}`,
       );
   };
 }
@@ -308,6 +318,9 @@ function terrain(): THREE.MeshStandardMaterial {
          vec3 sand = mixed(sandC, p, 3.4, k) * vec3(1.18, 1.1, 0.98) * (0.85 + 0.3 * b);
          vec3 mud = mixed(mudC, p, 2.6, k) * vec3(0.7, 0.72, 0.6);
          vec3 color = mix(lawn, wild, smoothstep(0.25, 0.75, m.g)); color = mix(color, mud, smoothstep(0.3, 0.8, m.b) * 0.75); color = mix(color, sand, smoothstep(0.3, 0.62, m.r));
+         // far from campus: salt marsh, paler flats and dark thickets instead of one green
+         float wide = texture2D(grain, p * 0.0009 + 0.21).r * 0.65 + texture2D(grain, p * 0.0031).r * 0.35, off = smoothstep(0.0, 260.0, max(max(region.x - p.x, p.x - region.x - region.z), max(region.y - p.y, p.y - region.y - region.w)));
+         color = mix(color, color * mix(vec3(0.5, 0.56, 0.5), vec3(1.35, 1.16, 0.92), smoothstep(0.36, 0.64, wide)), 0.35 + 0.65 * off); color = mix(color, vec3(0.2, 0.19, 0.165), off * 0.55 * smoothstep(0.58, 0.72, wide));
          float wet = smoothstep(0.55, 0.05, vSpot.y); color *= 1.0 - 0.48 * wet;
          diffuseColor.rgb = color;
          bump = mix(mixed(lawnN, p, 2.4, k), mixed(wildN, p, 3.1, k), m.g); bump = mix(bump, mixed(sandN, p, 3.4, k), smoothstep(0.3, 0.62, m.r)); bump = bump * 2.0 - 1.0;`,
