@@ -218,6 +218,12 @@ slope = math.atan2(1.15, 17.6); nt = nf * math.cos(slope) + np.array((0, 0, math
 for i, (hour, what) in enumerate(PLAN):
     k = (7 - i + .5) / 9; o3 = np.array((cx, cy, z + 1.7 + 17.6 * k)) + nf * (hz(k) + .035)
     text('towertime', hour, o3 + vt * .1, uf, nt, 1.0, depth=.02, font=os.path.join(os.path.dirname(os.path.abspath(__file__)), 'archivo-sign.ttf')); text('towertext', what, o3 - vt * .66, uf, nt, .58, depth=.02, font=os.path.join(os.path.dirname(os.path.abspath(__file__)), 'archivo-sign.ttf'))
+# the rest of the evening on the blocks above and below, and the title letters that float in the harbour
+SIGN = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'archivo-sign.ttf')
+for i, rows in ((8, ('One Friday night', '7 to midnight')), (1, ('Check-in room', 'to be announced')), (0, ('Demos: 3 minutes,', '1 more for questions'))):
+    k = (i + .5) / 9; o3 = np.array((cx, cy, z + 1.7 + 17.6 * k)) + nf * (hz(k) + .035)
+    for row, dy in zip(rows, (.14, -.56)): text('towertime' if i == 8 else 'towertext', row, o3 + vt * dy, uf, nt, .43 if i == 8 else .54, depth=.02, font=SIGN)
+text('signwhite', 'HARBOR HACK', (0, 0, 0), (1, 0, 0), (0, -1, 0), 15.7, 'title', col=(.8, .8, .78), depth=1.0, font=SIGN)
 # flag poles and benches in the quad, entrance sign
 for i in range(3):  # the cloth itself is animated in src/flags.ts
     x, y = np.add(M.quad_center, unit(b, c) * (16 + i * 4)); h = 12 if i == 2 else 11
@@ -360,5 +366,6 @@ way += [(bridge_at(t)[0], deck(t) + .08, -bridge_at(t)[1]) for t in np.arange((-
 place['route'] = [[round(float(v), 2) for v in p] for p in way]; place['gates'] = [[round(M.parkway.length + LIFT[0] - 12, 1), round(M.parkway.length + LIFT[1] + 12, 1)]]
 json.dump(place, open(f'{OUT}/placements.json', 'w'), separators=(',', ':'))
 print({k: len(v) for k, v in place.items()})
+ORIGINS['title'] = ((0, 0, 0), 0)
 export(f'{OUT}/campus.glb', ORIGINS)
 exec(open(os.path.join(os.path.dirname(__file__), 'props.py')).read())

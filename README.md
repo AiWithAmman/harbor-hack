@@ -9,12 +9,14 @@ Website for Harbor Hack at TAMUG: a realistic 3D Texas A&M Galveston campus on P
 GitHub Pages serves the `docs` folder.
 
 - Text and camera stops: `src/content.ts`
+- The same text on signs, lawn, ship and drones: `src/words.ts` (on the clock tower: `blender/campus.py`). Change it in both places; after changing the opening view, also remake the stills `src/opening-*.webp`
 - Lighting, shadows, tour and motion: `src/world.ts`
 - Smooth scrolling: `src/scroll.ts`
 - Wind, waves and floating: `src/nature.ts`
 - Moving cars and the drawbridge gates: `src/traffic.ts`
 - Sponsors: add a name and an optional logo in `src/sponsors.ts` (logo files in `public/logos`); the screen beside the ship shows them, and an invitation when there are none
 - Stills shown while the 3D loads: `src/opening-*.webp`, made by `tools/still.py` (run it again when the opening view changes)
+- Low mist, rim light and the light rippling water throws: `src/air.ts`
 - Time of day: `night` on each stop in `src/content.ts` (0 sunset, 1 night); lamps and light map: `blender/night.py`
 - Flags: `src/flags.ts`
 - Surfaces: `src/materials.ts`, water: `src/water.ts`

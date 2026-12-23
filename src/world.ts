@@ -7,9 +7,11 @@ import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { N8AOPass } from 'n8ao';
-import { stops } from './content';
+import { mist } from './air';
+import { stops, upright } from './content';
 import { raiseFlags } from './flags';
 import { Traffic } from './traffic';
+import { showWords } from './words';
 import { showSponsors } from './sponsors';
 import { isMoving, stepScroll, takeOver } from './scroll';
 import { HAZE, eve, foliage, material, texture, texturesReady, wind } from './materials';
@@ -17,6 +19,9 @@ import { float } from './nature';
 import { Harbor } from './water';
 
 type Spot = [number, number, number, number, number, number, number, number]; // x, y, z, turn, scale, tint
+/** Trees left out because they would stand in front of the words on the lawn (x, z). */
+const CLEARED = [[65.6, -113.4], [61.9, -128.9], [47, -136.2]];
+
 interface Chunk { kind: string; mesh: THREE.InstancedMesh; near: THREE.BufferGeometry; light?: THREE.BufferGeometry; tiny?: THREE.BufferGeometry; swap: number; x: number; z: number; far: number }
 
 // beyond this many metres the light version is drawn
@@ -26,7 +31,7 @@ const SUN = new THREE.Vector3(-0.9899, 0.1388, -0.0297); // 7 PM on April 2 in G
 const night = { value: 0 };
 const FLOOD = new THREE.Vector3(-208, 1.835, -234); // spare road scenery
 const FOG = 0.00044;
-const TINY = 210; // and beyond this the lightest one
+const TINY = 160; // and beyond this the lightest one
 const REACH: Record<string, number> = { reed: 95, shrub: 330, bottle: 120, crate: 120, tyre: 120, jerrycan: 120, bench: 260, picnic: 260, rock_a: 330, rock_b: 330 };
 
 function createSky(small: boolean): THREE.Mesh {
@@ -229,7 +234,8 @@ export async function createWorld(canvas: HTMLCanvasElement, sections: HTMLEleme
   const far: Record<string, THREE.Object3D> = { oak: oakFar, bush: bushFar, shrub: shrubFar };
   const tiny: Record<string, THREE.Object3D> = { oak: oakTiny, bush: bushTiny, shrub: shrubTiny };
   const chunks: Chunk[] = [];
-  for (const [kind, spots] of Object.entries(places)) {
+  for (const [kind, all] of Object.entries(places)) {
+    const spots = all.filter((spot) => !CLEARED.some(([x, z]) => Math.hypot(spot[0] - x, spot[2] - z) < 1));
     const source = trees[kind] ?? props.getObjectByName(kind) ?? scan.getObjectByName(kind);
     if (!source) continue;
     source.position.set(0, 0, 0);
@@ -271,16 +277,27 @@ export async function createWorld(canvas: HTMLCanvasElement, sections: HTMLEleme
   }));
   const rest = new Map([ship, tug, ...boats].map((node) => [node, node.quaternion.clone()]));
 
+  const words = await showWords(scene, part('title'), ship);
+
   const camera = new THREE.PerspectiveCamera(42, 1, 0.8, 5000);
-  const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: small ? 4 : 0 }));
+  const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: touch ? 4 : 0 }));
   const shade = new N8AOPass(scene, camera, 4, 4);
   Object.assign(shade.configuration, { aoRadius: 3.2, distanceFalloff: 1, intensity: 1.9, halfRes: true, depthAwareUpsampling: true, gammaCorrection: false, color: new THREE.Color(0.03, 0.04, 0.06) });
   shade.beautyRenderTarget.samples = 4;
   shade.setQualityMode(small ? 'Performance' : 'Medium');
-  composer.addPass(small ? new RenderPass(scene, camera) : shade);
+  composer.addPass(touch ? new RenderPass(scene, camera) : shade); // phones keep the shade that is baked into the models
   const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.16, 0.6, 1.0);
   composer.addPass(bloom);
   composer.addPass(new OutputPass());
+
+  /** For a machine that stays slow at the lowest sharpness: leaves out the costliest effect and keeps the shade baked into the models. */
+  let light = touch;
+  const lighten = () => {
+    light = true;
+    composer.passes[0] = new RenderPass(scene, camera);
+    for (const target of [composer.renderTarget1, composer.renderTarget2]) { target.samples = 4; target.dispose(); }
+    shade.dispose?.();
+  };
 
   let sharpness = Number(query.get('dpr')) || Math.min(devicePixelRatio, touch ? 1.75 : 1.5);
   const softest = touch ? 1 : 0.75; // phones show every blurred pixel, so they stay sharper
@@ -294,7 +311,7 @@ export async function createWorld(canvas: HTMLCanvasElement, sections: HTMLEleme
     renderer.setSize(innerWidth, high(), false);
     composer.setSize(innerWidth, high());
     camera.aspect = innerWidth / high();
-    camera.fov = camera.aspect < 0.8 ? 64 : 42;
+    camera.fov = camera.aspect < 0.9 ? 64 : Math.max(42, THREE.MathUtils.radToDeg(2 * Math.atan(0.655 / camera.aspect))); // squarer windows see just as far sideways, so no sign is cut off
     camera.updateProjectionMatrix();
   };
   addEventListener('resize', resize);
@@ -322,6 +339,10 @@ export async function createWorld(canvas: HTMLCanvasElement, sections: HTMLEleme
     HAZE.copy(hazes[0]).lerp(hazes[1], smoothstep(n, 0, 0.42)).lerp(hazes[2], smoothstep(n, 0.38, 0.85));
     (scene.fog as THREE.FogExp2).color.copy(HAZE);
     water.material.uniforms.daylight.value = daylight + 0.09 * smoothstep(n, 0.1, 0.8);
+    mist.color.copy(HAZE).multiplyScalar(lerp(1.05, 1.9, smoothstep(n, 0.3, 0.9)));
+    mist.glow.copy(glint).multiplyScalar(0.3);
+    mist.sun.copy(SUN).normalize();
+    mist.thick = lerp(0.0045, 0.012, smoothstep(n, 0, 0.8));
     bloom.strength = lerp(0.16, 0.2, eve.value);
     bloom.threshold = 1;
   };
@@ -330,30 +351,12 @@ export async function createWorld(canvas: HTMLCanvasElement, sections: HTMLEleme
 
   let tops = [0];
   let scroll = 0;
-  // on a phone the subject goes in the middle of the space between the menu and the words, however tall the words are
-  const lifts = stops.map(() => 0);
-  const clock = stops.findIndex((stop) => stop.id === 'schedule');
-  const measure = () => {
-    tops = sections.map((section) => section.offsetTop);
-    if (innerWidth > 800) return;
-    sections.forEach((section, i) => {
-      const words = section.offsetHeight - (section.querySelector<HTMLElement>('.panel')!.offsetTop - (section.querySelector<HTMLElement>('.panel')!.offsetParent === section ? 0 : section.offsetTop));
-      const free = innerHeight - words - (i === clock ? 150 : 112); // the tower also stays clear of the shade above the words
-      const middle = (high() / 2 - (100 + free / 2)) / high();
-      lifts[i] = i === parking ? 0.1 : THREE.MathUtils.clamp(middle, 0.14, 0.27);
-      if (i !== clock) return;
-      // stand just far enough from the clock tower to fit its six blocks in that space
-      lifts[i] = middle;
-      const away = 2.6 + (high() * 12.4) / (Math.max(200, free) * 2 * Math.tan(THREE.MathUtils.degToRad(innerWidth / high() < 0.8 ? 32 : 21)));
-      stops[i].narrow = { eye: [-12.5 + 0.912 * away, 13.4, -206.2 + 0.41 * away], look: [-12.5, 13.4, -206.2] };
-    });
-  };
+  const measure = () => { tops = sections.map((section) => section.offsetTop); };
   addEventListener('resize', measure);
   measure();
-  // words change height when the tower takes over the schedule or a question is opened
+  // a section can change height while the page is still plain text
   const watcher = new ResizeObserver(measure);
-  for (const section of sections) watcher.observe(section.querySelector('.panel')!);
-  let rise = lifts[0];
+  for (const section of sections) watcher.observe(section);
 
   const draw = (time: number, ease: number, pose?: { eye: number[]; look: number[]; shift: number; night?: number }) => {
     let i = 0;
@@ -361,26 +364,22 @@ export async function createWorld(canvas: HTMLCanvasElement, sections: HTMLEleme
     const span = tops[i + 1] - tops[i];
     const part_ = THREE.MathUtils.clamp((scroll - tops[i]) / span, 0, 1);
     const k = THREE.MathUtils.smoothstep(part_, 0.06, 0.94);
-    const view = (n: number) => (innerWidth < 800 && stops[n].narrow) || stops[n];
+    const view = (n: number) => (upright() && stops[n].narrow) || stops[n];
     eyeGoal.fromArray(view(i).eye).lerp(next.fromArray(view(i + 1).eye), k);
     eyeGoal.y += Math.sin(k * Math.PI) * (stops[i].hop ?? 0); // rise over roofs between stops
     lookGoal.fromArray(view(i).look).lerp(next.fromArray(view(i + 1).look), k);
     hour = pose?.night ?? lerp(hour, lerp(stops[i].night, stops[i + 1].night, k), ease);
     setHour(hour);
-    rise = lerp(rise, lerp(lifts[i], lifts[i + 1], k), ease);
     eye.lerp(eyeGoal, ease);
     look.lerp(lookGoal, ease);
     if (pose) { eye.fromArray(pose.eye); look.fromArray(pose.look); }
     camera.position.copy(eye);
     if (!still && !pose) camera.position.y += Math.sin(time * 0.35) * 0.12;
     camera.lookAt(look);
-    // keep the subject clear of the text panel
-    const wide = innerWidth > 800;
-    const shift = pose ? pose.shift * innerWidth : wide ? innerWidth * 0.15 * Math.min(1, i + k) : 0;
-    camera.setViewOffset(innerWidth, high(), -shift, wide ? 0 : high() * (pose ? 0.14 : rise), innerWidth, high());
     camera.updateMatrixWorld();
 
     wind.value = time;
+    mist.time = time;
     // the parking guide shows only around its own stop
     const glow = THREE.MathUtils.smoothstep(1 - Math.abs(i + k - parking), 0.35, 0.85);
     guide.visible = glow > 0.01;
@@ -424,11 +423,12 @@ export async function createWorld(canvas: HTMLCanvasElement, sections: HTMLEleme
       if (shape) chunk.mesh.geometry = shape;
     }
     sponsor(time, i + k);
+    words(time, i + k, renderer.domElement.height);
     water.material.uniforms.time.value = time;
     frame_ = (frame_ + 1) % 2;
     if (!renderer.shadowMap.needsUpdate && (preview || frame_ === 0)) { // every other frame is enough for a rippled mirror
       const nearRoad = highwater.visible && Math.hypot(eye.x - FLOOD.x, eye.z - FLOOD.z) < 95 && eye.y < 30;
-      const kept = chunks.filter((chunk) => chunk.mesh.visible && Math.hypot(chunk.x - eye.x, chunk.z - eye.z) > 210);
+      const kept = chunks.filter((chunk) => chunk.mesh.visible && Math.hypot(chunk.x - eye.x, chunk.z - eye.z) > 150);
       for (const chunk of kept) chunk.mesh.visible = false; // far trees are too small to see in the water
       water.reflect(renderer, scene, camera, nearRoad ? FLOOD.y : 0, flood);
       for (const chunk of kept) chunk.mesh.visible = true;
@@ -440,7 +440,7 @@ export async function createWorld(canvas: HTMLCanvasElement, sections: HTMLEleme
   renderer.shadowMap.needsUpdate = true;
   draw(12, 1); // draws the shadows once and uploads every texture before the page is shown
   if (preview) {
-    Object.assign(window, { shot: (...all: Parameters<typeof draw>) => { measure(); scroll = scrollY; draw(...all); }, stops, renderer, shade });
+    Object.assign(window, { shot: (...all: Parameters<typeof draw>) => { measure(); scroll = scrollY; draw(...all); }, stops, renderer, shade, lighten });
     return;
   }
   // visit every stop now, so nothing has to load in the middle of a scroll
@@ -457,6 +457,7 @@ export async function createWorld(canvas: HTMLCanvasElement, sections: HTMLEleme
     let count = 0;
     while (count < 14 && (count < 1 || performance.now() < until)) { draw(now / 1000, 1); now = await frame(); count++; }
     const pace = (now - from) / count;
+    if (pace > 26 && sharpness <= softest && !light) { lighten(); break; }
     if (pace < 19 || sharpness <= softest) break;
     sharpness = Math.max(softest, sharpness * THREE.MathUtils.clamp(Math.sqrt(17 / pace), 0.5, 0.92));
     resize();
@@ -470,10 +471,9 @@ export async function createWorld(canvas: HTMLCanvasElement, sections: HTMLEleme
     last = ms;
     scroll = stepScroll(ms);
     slow = THREE.MathUtils.clamp(slow + (gap > 24 ? 1 : -0.5), 0, 60);
-    if (slow >= 60 && sharpness > softest && !isMoving()) { // never resize during a scroll
+    if (slow >= 60 && !isMoving()) { // never resize during a scroll
       slow = 0;
-      sharpness = Math.max(softest, sharpness * 0.85);
-      resize();
+      if (sharpness > softest) { sharpness = Math.max(softest, sharpness * 0.85); resize(); } else if (!light) lighten();
     }
     draw(still ? 12 : ms / 1000, still ? 1 : 1 - Math.exp(-gap / 90));
   });

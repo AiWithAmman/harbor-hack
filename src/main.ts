@@ -20,6 +20,8 @@ startScroll([...main.querySelectorAll<HTMLElement>('.panel')]);
 
 // The words and the still picture are on screen first; the 3D code and models arrive behind them.
 const still = document.querySelector<HTMLElement>('#still')!;
+// the opening has its words in the picture; below it, plain page text needs a shade until the 3D scene takes over
+addEventListener('scroll', () => document.documentElement.classList.toggle('plain', scrollY > innerHeight * 0.4), { passive: true });
 const canvas = document.querySelector<HTMLCanvasElement>('#c')!;
 import('./world')
   .then(({ createWorld }) => createWorld(canvas, [...main.querySelectorAll('section')]))

@@ -8,14 +8,15 @@
 <meta name="description" content="A 5-hour software hackathon at Texas A&amp;M University at Galveston.">
 <style>
 /* a tiny blurred copy of the opening view, there from the very first moment */
-#still{background:#33485a url(data:image/webp;base64,UklGRogAAABXRUJQVlA4IHwAAABwBQCdASokAA8APqVGm0mmJCKhNUgAwBSJYwCpJhmvB1AAR+d2VNvzX6H1Dgb0RhuNkT8AAP6XGiKuaXnYHRfUTJi6L7pgWW9RJzA9p1oEaTpPLrOtP4aa+MfPJh4hoXyMKNFSKMB8xVLJRjPAIezzEQaxgsNlaOueEgAA) center/cover}
-@media(max-aspect-ratio:4/5){#still{background-image:url(data:image/webp;base64,UklGRnYAAABXRUJQVlA4IGoAAACwBACdASoUABkAPrVOoEsnJCMhsBgIAOAWiWUApzUgAYEMMuM7hHiVILp8XrIAAP6QR0Ac6B+O9z3wywFam575//seQVfOoqKH0vruQf/z/qBCYxEtNLykwVWiZZ7TS7hbTZDaJo8LOAAA)}}
+#still{background:#33485a url(data:image/webp;base64,UklGRm4AAABXRUJQVlA4IGIAAACQBACdASokAA8APt1epU2opaOiNUgBEBuJZQC3uChq7EqD8FGOVdZPf3gLu6gA/lRNClIjWboN88DBZOaVKmmYvqGZbJnFRF7yGgIpmHEz88zXtvK/77v54K7DHczIaQzgAA==) center/cover}
+@media(max-aspect-ratio:9/10){#still{background-image:url(data:image/webp;base64,UklGRmgAAABXRUJQVlA4IFwAAABwBACdASoUABYAPuVepk2pJSOiN/VYASAciWMAsOwQ79ipK0YA6mWobSfnwAD3pDa05+yoFx5LEHocxpHLhY4gweMOHmfVO2b5ColNBccYimM9d6ct8BQQy91sAA==)}}
 </style>
 </head>
 <body>
 <canvas id="c" aria-hidden="true"></canvas>
 <picture id="still" aria-hidden="true">
-<source media="(max-aspect-ratio:4/5)" srcset="./src/opening-tall.webp">
+<source media="(max-aspect-ratio:9/10)" srcset="./src/opening-tall.webp">
+<source media="(max-aspect-ratio:17/10)" srcset="./src/opening-square.webp">
 <img src="./src/opening-wide.webp" alt="" fetchpriority="high" decoding="async">
 </picture>
 <p id="loading" role="status" hidden></p>

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { upright } from './content';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { float } from './nature';
 import { eve, material } from './materials';
@@ -132,15 +133,16 @@ function barge(maps: THREE.Texture[]): { group: THREE.Group; step: (time: number
   const rest = new THREE.Quaternion();
   let phone: boolean | undefined;
   const moor = () => { // again whenever the window changes between the two layouts
-    if (phone === innerWidth < 800) return;
-    phone = innerWidth < 800;
+    if (phone === upright()) return;
+    phone = upright();
     const angle = THREE.MathUtils.degToRad(phone ? 33.5 : 21.5);
-    const away = phone ? 128 : 178;
+    const away = phone ? 82 : 178;
+    group.scale.setScalar(phone ? 0.5 : 1);
     group.position.set(-330 + Math.cos(angle) * away, 0, 290 - Math.sin(angle) * away);
     rest.setFromAxisAngle(new THREE.Vector3(0, 1, 0), angle - Math.PI / 2);
   };
   const step = (time: number, stop: number) => {
-    group.visible = innerWidth >= 800 || stop < 1.5; // on a phone the later stops fly through this spot
+    group.visible = !upright() || stop < 1.5; // on a phone the later stops fly through this spot
     moor();
     float(group, rest, time, 0.45, 0.22);
     const turn = time / 7;

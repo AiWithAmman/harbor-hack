@@ -33,8 +33,8 @@ export const stops: Stop[] = [
   },
   {
     id: 'schedule',
-    eye: [9.7, 10, -193.6], look: [-12.5, 16.4, -206.2], night: 0.62, hop: 22,
-    narrow: { eye: [6.3, 13, -197.7], look: [-12.5, 15.3, -206.2] },
+    eye: [15.6, 10.5, -190.2], look: [-12.5, 13.7, -206.2], night: 0.62, hop: 22,
+    narrow: { eye: [6.6, 12.5, -197.6], look: [-12.5, 12.6, -206.2] },
     html: `<h2>One&nbsp;Friday&nbsp;night, 7&nbsp;to&nbsp;midnight</h2><div class="brief"><p class="wide">The plan is on the clock tower.</p><p>Check-in room to be announced.<span class="wide"> You will see the problems and rules there.</span></p><p><span class="wide">Submit your project on Devpost. </span>Demos are 3 minutes, then 1 minute of questions.</p><p class="wide">Judging and awards are done by midnight.</p></div><table><tr><td>7:00</td><td>Check in (room to be announced), see the problems and rules</td></tr><tr><td>7:20</td><td>Finalize teams</td></tr><tr><td>7:30</td><td>Start building</td></tr><tr><td>10:30</td><td>Submit on Devpost</td></tr><tr><td>10:45</td><td>Demos: 3 minutes, then 1 minute of questions</td></tr><tr><td>11:40</td><td>Judging and awards, done by midnight</td></tr></table>`,
   },
   {
@@ -55,10 +55,13 @@ export const stops: Stop[] = [
   },
   {
     id: 'join',
-    eye: [330, 150, 330], look: [-40, 0, -130], night: 1,
+    eye: [330, 150, 330], look: [-40, 88, -130], night: 1,
     html: `<h2>Come build with us</h2><p>Registration opens in February 2027.</p><a class="btn" href="#top">Back to the start</a>`,
   },
 ];
 
 export const footer = `<p>Student-organized event at Texas A&amp;M University at Galveston</p>
 <p>Map data © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>. Sky, textures and models from <a href="https://polyhaven.com">Poly Haven</a>.</p>`;
+
+/** Phones, and tablets held upright, get the cameras and sign positions made for a narrow picture. */
+export const upright = (): boolean => innerWidth < 800 || innerWidth < innerHeight * 0.9;

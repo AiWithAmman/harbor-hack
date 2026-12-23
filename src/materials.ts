@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { causticGLSL, mist } from './air';
 import { breezeGLSL } from './nature';
 
 export const REGION = new THREE.Vector4(-560, -560, 1200, 890); // west, north edge (z), width, depth
@@ -70,6 +71,7 @@ interface Look {
   macro?: number; // large-scale weathering
   tint?: number;
   env?: number;
+  ripple?: number; // light thrown up by the water plays on it, up to this height in metres
   stain?: number; // rust and dirt that has run down the surface
 }
 
@@ -78,17 +80,17 @@ const looks: Record<string, Look> = {
   stucco: { set: 'stucco', metres: 2.4, macro: 0.2, tint: 1.25, normal: 0.8 },
   brick: { set: 'brick', metres: 2.2, macro: 0.16, tint: 1.25 },
   redbrick: { set: 'redbrick', metres: 1.7, macro: 0.2, tint: 1.6 },
-  concrete: { set: 'concrete', metres: 4, macro: 0.32, tint: 1.05 },
+  concrete: { ripple: 1.7, set: 'concrete', metres: 4, macro: 0.32, tint: 1.05 },
   asphalt: { set: 'asphalt', metres: 9, macro: 0.4, tint: 0.62, normal: 0.7 },
   parking: { set: 'parking', metres: 5, macro: 0.5, tint: 0.5, normal: 0.6 },
   paver: { set: 'paver', metres: 2.2, macro: 0.25, tint: 0.7 },
   corrugated: { set: 'corrugated', metres: 2.6, macro: 0.25, tint: 1.3, metal: 0.15, rough: 0.8 },
   seam: { set: 'corrugated', metres: 5, tint: 1.6, metal: 0.2, rough: 0.7 },
-  wood: { set: 'wood', metres: 2, macro: 0.25, tint: 1.1 },
+  wood: { ripple: 1.7, set: 'wood', metres: 2, macro: 0.25, tint: 1.1 },
   roofgravel: { set: 'roof', metres: 3.5, macro: 0.35, tint: 0.8 },
   palmtrunk: { set: 'palmbark', metres: 1.2, tint: 0.8 },
   paint: { set: 'metal', metres: 5, normal: 0.16, rough: 0.68, macro: 0.09, stain: 0.2 },
-  hull: { set: 'metal', metres: 9, normal: 0.6, rough: 0.78, macro: 0.38, stain: 0.44 },
+  hull: { ripple: 8, set: 'metal', metres: 9, normal: 0.6, rough: 0.78, macro: 0.38, stain: 0.44 },
   deck: { rough: 0.85, macro: 0.3 },
   frame: { rough: 0.42, metal: 0.55, tint: 0.2 },
   blind: { rough: 0.9, tint: 0.55, lit: 0.55 },
@@ -109,10 +111,11 @@ type Shader = Parameters<THREE.Material['onBeforeCompile']>[0];
 
 /** Adds world-space weathering and facade joints so repeats never show. */
 function weather(material: THREE.MeshStandardMaterial, look: Look): void {
-  material.customProgramCacheKey = () => `weather${look.panel}${look.macro}${look.lit}${look.stain}`; // each look needs its own shader
+  material.customProgramCacheKey = () => `weather${look.panel}${look.macro}${look.lit}${look.stain}${look.ripple}`; // each look needs its own shader
   material.onBeforeCompile = (shader: Shader) => {
     shader.uniforms.grain = { value: noise() };
     lampUniforms(shader);
+    if (look.ripple) Object.assign(shader.uniforms, { wind, sunGlow: { value: mist.glow } });
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vSpot; varying vec2 vMetres;')
       .replace('#include <uv_vertex>', '#include <uv_vertex>\nvMetres = uv;')
@@ -133,8 +136,10 @@ function weather(material: THREE.MeshStandardMaterial, look: Look): void {
          ${look.stain > 0.4 ? 'float tide = smoothstep(2.3, 0.5, vSpot.y + (run - 0.5) * 1.4); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.1, 0.1, 0.07), tide * 0.5); diffuseColor.rgb += 0.045 * smoothstep(0.55, 0.8, patch_ * 0.6 + run * 0.4);' : ''}`
       : '';
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', `#include <common>\nuniform sampler2D grain; varying vec3 vSpot; varying vec2 vMetres; ${lampPars}`)
-      .replace('#include <lights_fragment_end>', lampAdd(look.lit ? `totalEmissiveRadiance += diffuseColor.rgb * vec3(1.0, 0.8, 0.54) * eve * ${look.lit.toFixed(2)};` : ''))
+      .replace('#include <common>', `#include <common>\nuniform sampler2D grain; varying vec3 vSpot; varying vec2 vMetres; ${lampPars} ${look.ripple ? `uniform float wind; uniform vec3 sunGlow; ${causticGLSL}` : ''}`)
+      .replace('#include <lights_fragment_end>', lampAdd((look.ripple ? `
+         float low = smoothstep(${look.ripple.toFixed(1)}, ${(look.ripple * 0.4).toFixed(1)}, vSpot.y) * (1.0 - abs(inverseTransformDirection(normal, viewMatrix).y)) * smoothstep(260.0, 90.0, distance(vSpot, cameraPosition));
+         if (low > 0.0) totalEmissiveRadiance += (diffuseColor.rgb + 0.02) * (sunGlow * 2.6 + eve * vec3(0.62, 0.48, 0.3)) * low * caustic(vec2(dot(vSpot.xz, vec2(0.81, -0.59)), vSpot.y * 1.7) * 0.75, wind);` : '') + (look.lit ? `totalEmissiveRadiance += diffuseColor.rgb * vec3(1.0, 0.8, 0.54) * eve * ${look.lit.toFixed(2)};` : '')))
       .replace(
         '#include <color_fragment>',
         `#include <color_fragment>
