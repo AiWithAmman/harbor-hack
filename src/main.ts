@@ -3,7 +3,7 @@ import 'lenis/dist/lenis.css';
 import './style.css';
 import { footer, stops, upright } from './content';
 import { REVEAL } from './reveal';
-import { startScroll } from './scroll';
+import { hold, startScroll } from './scroll';
 
 const main = document.querySelector('main')!;
 for (const stop of stops) {
@@ -18,6 +18,8 @@ foot.innerHTML = footer;
 main.lastElementChild!.append(foot);
 
 startScroll([...main.querySelectorAll<HTMLElement>('.panel')]);
+const release = hold();
+setTimeout(release, 60000); // on a very slow connection the plain text must not stay locked away
 
 // The harbor draws itself in lines while the 3D files arrive, then the real one fills in along them.
 const root = document.documentElement;
@@ -68,6 +70,7 @@ import('./world')
       sketch.classList.add('gone');
       await new Promise((resolve) => setTimeout(resolve, 900));
     }
+    release();
     artist?.terminate();
     sketch.remove();
     count.remove();
@@ -76,5 +79,6 @@ import('./world')
     console.error(error);
     artist?.postMessage({ progress: 1 });
     root.classList.add('failed', 'plain');
+    release();
     note.textContent = 'The 3D harbor could not load. All the event details are still here.';
   });

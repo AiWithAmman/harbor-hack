@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" class="held">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -9,6 +9,9 @@
 <style>
 /* the loading scene: the harbor draws itself in glowing lines (src/sketch.worker.ts), then the real one fills in */
 html{background:#07182b}
+/* no scrolling until the harbor is open */
+html.held{overflow:hidden;overscroll-behavior:none}
+html.held .bar{display:none}
 #sketch{position:fixed;inset:0;width:100vw;height:100vh;height:100lvh;background:#07182b;transition:opacity .8s}
 #sketch.open{background:none}
 #sketch.gone{opacity:0}

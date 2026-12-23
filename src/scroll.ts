@@ -18,6 +18,41 @@ export function startScroll(items: HTMLElement[]): void {
 
 export let takeOver = () => {};
 
+/** Keeps the page at the top while the harbor loads. A menu link clicked meanwhile is followed on release. */
+export function hold(): () => void {
+  const root = document.documentElement;
+  const main = document.querySelector('main')!;
+  let goal = location.hash.length > 1 ? location.hash : '';
+  history.scrollRestoration = 'manual'; // a refresh starts at the top again, with the whole opening
+  main.inert = true; // the Tab key would scroll to the links down the page
+  lenis?.stop();
+  const stay = (event: Event) => event.preventDefault();
+  const top = () => { if (scrollY > 0) scrollTo({ top: 0, behavior: 'instant' }); };
+  const later = (event: MouseEvent) => {
+    const link = (event.target as Element).closest<HTMLAnchorElement>('a[href^="#"]');
+    if (!link) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    goal = link.getAttribute('href')!;
+  };
+  addEventListener('touchmove', stay, { passive: false });
+  addEventListener('click', later, true);
+  if (!location.search.includes('preview')) addEventListener('scroll', top);
+  return () => {
+    if (!root.classList.contains('held')) return;
+    root.classList.remove('held');
+    main.inert = false;
+    removeEventListener('touchmove', stay);
+    removeEventListener('click', later, true);
+    removeEventListener('scroll', top);
+    lenis?.start();
+    const section = goal && goal !== '#top' && document.getElementById(goal.slice(1));
+    if (!section) return;
+    if (lenis) lenis.scrollTo(section, { duration: 2.2 });
+    else section.scrollIntoView();
+  };
+}
+
 /** Moves the page once per drawn frame, so text and camera never drift apart. */
 export function stepScroll(ms: number): number {
   lenis?.raf(ms);
