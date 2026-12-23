@@ -2,7 +2,6 @@ import '@fontsource-variable/archivo/wdth.css';
 import 'lenis/dist/lenis.css';
 import './style.css';
 import { footer, stops } from './content';
-import { createWorld } from './world';
 import { startScroll } from './scroll';
 
 const main = document.querySelector('main')!;
@@ -19,17 +18,20 @@ main.lastElementChild!.append(foot);
 
 startScroll([...main.querySelectorAll<HTMLElement>('.panel')]);
 
-let failed = false;
-const loading = document.querySelector<HTMLElement>('#loading')!;
-createWorld(document.querySelector<HTMLCanvasElement>('#c')!, [...main.querySelectorAll('section')], (share) => {
-  if (!failed) loading.textContent = `Loading the harbor ${Math.round(share * 100)}%`;
-})
+// The words and the still picture are on screen first; the 3D code and models arrive behind them.
+const still = document.querySelector<HTMLElement>('#still')!;
+const canvas = document.querySelector<HTMLCanvasElement>('#c')!;
+import('./world')
+  .then(({ createWorld }) => createWorld(canvas, [...main.querySelectorAll('section')]))
   .then(() => {
-    loading.remove();
+    document.querySelector('#loading')!.remove();
     document.documentElement.classList.add('tower');
+    still.classList.add('gone');
+    setTimeout(() => still.remove(), 1300);
   })
   .catch((error) => {
-    failed = true;
     console.error(error);
-    loading.textContent = 'The 3D harbor could not load. All the event details are still here.';
+    const note = document.querySelector<HTMLElement>('#loading')!;
+    note.hidden = false;
+    note.textContent = 'The 3D harbor could not load. All the event details are still here.';
   });

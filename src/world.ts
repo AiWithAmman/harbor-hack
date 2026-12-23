@@ -154,7 +154,7 @@ function plant(kind: string, spots: Spot[], source: THREE.Object3D, light: THREE
   }
 }
 
-export async function createWorld(canvas: HTMLCanvasElement, sections: HTMLElement[], progress: (share: number) => void): Promise<void> {
+export async function createWorld(canvas: HTMLCanvasElement, sections: HTMLElement[]): Promise<void> {
   const query = new URLSearchParams(location.search);
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const preview = query.has('preview');
@@ -167,8 +167,6 @@ export async function createWorld(canvas: HTMLCanvasElement, sections: HTMLEleme
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
   renderer.shadowMap.autoUpdate = false;
-
-  THREE.DefaultLoadingManager.onProgress = (_, done, total) => progress(done / total);
 
   const scene = new THREE.Scene();
   scene.fog = new THREE.FogExp2(HAZE, FOG);

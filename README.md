@@ -14,6 +14,7 @@ GitHub Pages serves the `docs` folder.
 - Wind, waves and floating: `src/nature.ts`
 - Moving cars and the drawbridge gates: `src/traffic.ts`
 - Sponsors: add a name and an optional logo in `src/sponsors.ts` (logo files in `public/logos`); the screen beside the ship shows them, and an invitation when there are none
+- Stills shown while the 3D loads: `src/opening-*.webp`, made by `tools/still.py` (run it again when the opening view changes)
 - Time of day: `night` on each stop in `src/content.ts` (0 sunset, 1 night); lamps and light map: `blender/night.py`
 - Flags: `src/flags.ts`
 - Surfaces: `src/materials.ts`, water: `src/water.ts`
