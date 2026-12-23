@@ -158,6 +158,7 @@ export async function createWorld(canvas: HTMLCanvasElement, sections: HTMLEleme
   const query = new URLSearchParams(location.search);
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const preview = query.has('preview');
+  const touch = matchMedia('(pointer: coarse)').matches;
   const small = Math.min(innerWidth, innerHeight) < 700 || matchMedia('(pointer: coarse)').matches;
   // the canvas is as tall as the screen with the phone's address bar hidden, so it never jumps when that bar slides away
   const high = () => canvas.clientHeight || innerHeight;
@@ -281,8 +282,8 @@ export async function createWorld(canvas: HTMLCanvasElement, sections: HTMLEleme
   composer.addPass(bloom);
   composer.addPass(new OutputPass());
 
-  let sharpness = Number(query.get('dpr')) || Math.min(devicePixelRatio, small ? 1.75 : 1.5);
-  const softest = small ? 1 : 0.75; // phones show every blurred pixel, so they stay sharper
+  let sharpness = Number(query.get('dpr')) || Math.min(devicePixelRatio, touch ? 1.75 : 1.5);
+  const softest = touch ? 1 : 0.75; // phones show every blurred pixel, so they stay sharper
   let was = '';
   const resize = () => {
     const now = `${innerWidth} ${high()} ${sharpness}`;
